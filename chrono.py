@@ -53,7 +53,7 @@ else:
             super().__init__(texto, **opcoes)
 
 # Cores do painel.
-AZUL = "#bfddf3"    # barrinha da resposta
+ROXO = "#bfddf3"    # barrinha da resposta
 LILAS = "#AFA9EC"   # marca "chrono"
 VERDE = "#5DCAA5"   # "você ›"
 CINZA = "#888780"   # detalhes
