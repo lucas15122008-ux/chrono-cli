@@ -26,7 +26,7 @@ class Base(unittest.TestCase):
     """Uma "casa" de mentira, com Documents e uma pasta de projeto, no lugar do HOME de verdade."""
 
     def setUp(self):
-        self.casa = Path(tempfile.mkdtemp(prefix="chrono-casa-")).resolve()
+        self.casa = Path(tempfile.mkdtemp(prefix="ultron-casa-")).resolve()
         (self.casa / "Documents").mkdir()
         self.base = self.casa / "projeto"
         self.base.mkdir()

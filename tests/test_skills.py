@@ -91,7 +91,7 @@ class TestPasta(unittest.TestCase):
     def test_carregar_sem_skills(self):
         with self.assertRaises(s.ErroSkill) as erro:
             s.carregar(self.pasta, "c")
-        self.assertEqual(str(erro.exception), "ainda não há skills em ~/.chrono/skills")
+        self.assertEqual(str(erro.exception), "ainda não há skills em ~/.ultron/skills")
 
     def test_pasta_sem_skill_md(self):
         (self.pasta / "vazia").mkdir()
@@ -125,7 +125,7 @@ class TestPasta(unittest.TestCase):
         pasta = self.pasta / "nova"
         self.assertTrue(s.criar_prontas(pasta))
         criador = s.carregar(pasta, "skill-creator")
-        self.assertEqual(criador.descricao, "ajuda a criar uma skill nova para o chrono")
+        self.assertEqual(criador.descricao, "ajuda a criar uma skill nova para o ultron")
         self.assertIn("criar_skill", criador.instrucoes)
 
     def test_criar_prontas_nao_sobrescreve(self):

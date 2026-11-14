@@ -1,4 +1,4 @@
-"""Menu do chrono que se navega com as setas do teclado.
+"""Menu do ultron que se navega com as setas do teclado.
 
 Não sabe nada de agentes: recebe os itens, mostra e devolve a escolha. Lê as teclas com o
 terminal em modo "cbreak" (cada tecla chega na hora, sem eco) e sempre devolve o terminal como
@@ -16,7 +16,7 @@ from typing import Optional, Tuple
 from rich.live import Live
 from rich.text import Text
 
-# As mesmas cores do chrono.
+# As mesmas cores do ultron.
 AZUL = "#bfddf3"
 CINZA = "#888780"
 ERRO = "red"

@@ -1,4 +1,4 @@
-"""Skills do chrono: receitas em ~/.chrono/skills/NOME/SKILL.md que o usuário liga na conversa.
+"""Skills do ultron: receitas em ~/.ultron/skills/NOME/SKILL.md que o usuário liga na conversa.
 
 O SKILL.md tem o mesmo formato das skills do Claude: um cabeçalho entre linhas "---" com
 "name" e "description" e, depois, as instruções. Este módulo lê, valida, lista e cria as
@@ -22,10 +22,10 @@ ARQUIVO = "SKILL.md"
 SKILL_CREATOR = """\
 ---
 name: skill-creator
-description: ajuda a criar uma skill nova para o chrono
+description: ajuda a criar uma skill nova para o ultron
 ---
 
-Você está ajudando o usuário a criar uma skill para o chrono. Uma skill é uma receita: o passo a
+Você está ajudando o usuário a criar uma skill para o ultron. Uma skill é uma receita: o passo a
 passo de uma tarefa que se repete. Quando o usuário liga a skill (com /skill nome), estas
 instruções vão junto de cada mensagem da conversa.
 
@@ -38,15 +38,15 @@ Siga estes passos, um de cada vez, conversando em português do Brasil:
 2. Proponha um nome curto, em minúsculas e com hífens (por exemplo: conferir-pedidos), e uma
    descrição de uma frase dizendo para que serve a skill.
 3. Escreva as instruções como passos numerados, curtos e diretos, em português. Em cada passo,
-   diga o que fazer e, quando fizer sentido, qual ferramenta do chrono usar: listar_pasta,
+   diga o que fazer e, quando fizer sentido, qual ferramenta do ultron usar: listar_pasta,
    buscar_arquivos, ler_arquivo, buscar_no_arquivo, calcular_na_planilha, criar_planilha,
    mudar_na_planilha, adicionar_linhas ou escrever_arquivo. Diga também como deve ser a resposta
-   final (formato e tamanho). O chrono não acessa a internet nem roda programas: não escreva
+   final (formato e tamanho). O ultron não acessa a internet nem roda programas: não escreva
    passos que dependam disso.
 4. Mostre a skill inteira ao usuário (nome, descrição e instruções) e pergunte se ele quer mudar
    alguma coisa. Ajuste o que ele pedir e mostre de novo.
 5. Quando ele disser que está bom, chame a ferramenta criar_skill com o nome, a descrição e as
-   instruções. O chrono ainda pede a confirmação dele antes de gravar. Depois, diga como usar:
+   instruções. O ultron ainda pede a confirmação dele antes de gravar. Depois, diga como usar:
    /skill nome.
 """
 
@@ -54,8 +54,8 @@ DEFINICAO_CRIAR_SKILL = {
     "type": "function",
     "function": {
         "name": "criar_skill",
-        "description": ("Salva uma skill nova do chrono em ~/.chrono/skills/NOME/SKILL.md. Use só depois de "
-                        "o usuário aprovar o texto da skill. O chrono pede a confirmação dele antes de gravar."),
+        "description": ("Salva uma skill nova do ultron em ~/.ultron/skills/NOME/SKILL.md. Use só depois de "
+                        "o usuário aprovar o texto da skill. O ultron pede a confirmação dele antes de gravar."),
         "parameters": {
             "type": "object",
             "properties": {
@@ -133,7 +133,7 @@ def caminho(pasta, nome):
     if achada is None:
         existentes = [p.name for p in _pastas(pasta)]
         if not existentes:
-            raise ErroSkill("ainda não há skills em ~/.chrono/skills")
+            raise ErroSkill("ainda não há skills em ~/.ultron/skills")
         raise ErroSkill(f"não existe a skill {nome}; as skills são: {', '.join(existentes)}")
     return achada / ARQUIVO
 

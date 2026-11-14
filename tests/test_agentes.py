@@ -124,7 +124,7 @@ class TestPasta(unittest.TestCase):
     def test_carregar_sem_agentes(self):
         with self.assertRaises(a.ErroAgente) as erro:
             a.carregar(self.pasta, "c")
-        self.assertEqual(str(erro.exception), "ainda não há agentes em ~/.chrono/agentes")
+        self.assertEqual(str(erro.exception), "ainda não há agentes em ~/.ultron/agentes")
 
     def test_listar_mostra_erro_sem_quebrar(self):
         self.escrever("a", "descrição: desc a\n\nx")
@@ -147,7 +147,7 @@ class TestPasta(unittest.TestCase):
         self.assertTrue(a.criar_prontos(pasta, "Sistema X."))
         self.assertEqual([nome for nome, _ in a.listar(pasta)], ["atendente", "geral", "planilhas"])
         geral = a.carregar(pasta, "geral")
-        self.assertEqual((geral.instrucoes, geral.descricao), ("Sistema X.", "assistente para qualquer assunto"))
+        self.assertEqual((geral.instrucoes, geral.descricao), ("Sistema X.", "o próprio Ultron, para qualquer assunto"))
         self.assertEqual(a.carregar(pasta, "atendente").ferramentas, "leitura")
         self.assertTrue(a.carregar(pasta, "atendente").instrucoes.startswith("Você ajuda a JR Auto Peças"))
         self.assertEqual(a.carregar(pasta, "planilhas").ferramentas, "ligadas")
@@ -157,6 +157,25 @@ class TestPasta(unittest.TestCase):
         self.assertFalse(a.criar_prontos(self.pasta, "Sistema X."))
         self.assertEqual((self.pasta / "geral.txt").read_text(encoding="utf-8"), "Meu jeito.")
         self.assertEqual([p.name for p in self.pasta.iterdir()], ["geral.txt"])
+
+    def test_atualizar_do_chrono_troca_so_os_textos_prontos(self):
+        self.escrever("geral", a.GERAL_DO_CHRONO)
+        self.escrever("planilhas", a.PLANILHAS_DO_CHRONO)
+        self.escrever("atendente", a.ATENDENTE)
+        self.escrever("Plan", "# Agente Plan: o chrono ignora.\ndescrição: planeja\n\nO chrono não está aqui.\n")
+        self.assertEqual(a.atualizar_do_chrono(self.pasta, "Sou Ultron."), ["geral", "planilhas"])
+        geral = a.carregar(self.pasta, "geral")
+        self.assertEqual((geral.instrucoes, geral.descricao), ("Sou Ultron.", a.DESCRICAO_GERAL))
+        self.assertEqual((self.pasta / "planilhas.txt").read_text(encoding="utf-8"), a.PLANILHAS)
+        self.assertEqual((self.pasta / "atendente.txt").read_text(encoding="utf-8"), a.ATENDENTE)
+        # Só os comentários mudam: as instruções do usuário ficam como ele escreveu.
+        self.assertEqual((self.pasta / "Plan.txt").read_text(encoding="utf-8"),
+                         "# Agente Plan: o ultron ignora.\ndescrição: planeja\n\nO chrono não está aqui.\n")
+
+    def test_atualizar_do_chrono_nao_mexe_no_geral_mudado(self):
+        self.escrever("geral", "descrição: meu\n\nMeu jeito.\n")
+        self.assertEqual(a.atualizar_do_chrono(self.pasta, "Sou Ultron."), [])
+        self.assertEqual((self.pasta / "geral.txt").read_text(encoding="utf-8"), "descrição: meu\n\nMeu jeito.\n")
 
     def test_criar_novo(self):
         caminho = a.criar_novo(self.pasta, "vendas")

@@ -1,4 +1,4 @@
-"""Ferramentas do chrono: o que o modelo pode fazer com os arquivos do Mac.
+"""Ferramentas do ultron: o que o modelo pode fazer com os arquivos do Mac.
 
 Cada ferramenta tem nome, descrição e parâmetros no formato do Ollama, que é o mesmo do MCP.
 As de leitura nunca perguntam; as que alteram chamam confirmar() antes e só agem com um sim.

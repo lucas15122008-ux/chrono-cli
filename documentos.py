@@ -1,7 +1,7 @@
 """Leitura de documentos que não são texto puro: PDF (inclusive escaneado), Word e planilhas.
 
 As bibliotecas pypdf, openpyxl e xlrd só são carregadas quando um desses arquivos aparece,
-para o chrono continuar abrindo rápido. Páginas de PDF sem texto (escaneadas) passam pelo
+para o ultron continuar abrindo rápido. Páginas de PDF sem texto (escaneadas) passam pelo
 leitor de texto do próprio macOS, num programinha em Swift (ocr.swift) compilado na primeira vez.
 Word, RTF e afins são lidos pelo textutil, que já vem no Mac.
 """
@@ -12,7 +12,7 @@ import unicodedata
 from datetime import date, datetime
 from pathlib import Path
 
-PROGRAMA_OCR = Path.home() / ".chrono" / "bin" / "chrono-ocr"
+PROGRAMA_OCR = Path.home() / ".ultron" / "bin" / "ultron-ocr"
 FONTE_OCR = Path(__file__).resolve().with_name("ocr.swift")
 
 LIMITE = 20000  # caracteres devolvidos de uma vez

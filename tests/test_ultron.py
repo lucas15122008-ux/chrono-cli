@@ -23,21 +23,21 @@ from rich.console import Console
 from rich.text import Text
 
 RAIZ = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(RAIZ))  # o chrono importa o ferramentas.py da mesma pasta
+sys.path.insert(0, str(RAIZ))  # o ultron importa o ferramentas.py da mesma pasta
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import limpeza  # noqa: E402,F401  (pasta temporária apagada no fim da rodada)
 from fake_ollama import FINAL, MODELO, OUTRO, PS, QUEBRADO, SHOW, FakeOllama  # noqa: E402
 from tela import Tela  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("chrono", RAIZ / "chrono.py")
+_spec = importlib.util.spec_from_file_location("ultron", RAIZ / "ultron.py")
 c = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(c)
 
 
 def preparar_home(servidor):
     """HOME de teste com um config.json apontando para o servidor dado."""
-    home = tempfile.mkdtemp(prefix="chrono-teste-")
-    pasta = Path(home) / ".chrono"
+    home = tempfile.mkdtemp(prefix="ultron-teste-")
+    pasta = Path(home) / ".ultron"
     pasta.mkdir()
     (pasta / "config.json").write_text(json.dumps({"servidor": servidor}), encoding="utf-8")
     return home
@@ -46,7 +46,7 @@ def preparar_home(servidor):
 def rodar(args, home, entrada=""):
     # PYTHONUSERBASE mantém a rich (instalada com --user) visível mesmo com outro HOME.
     env = dict(os.environ, HOME=home, PYTHONUSERBASE=site.getuserbase())
-    return subprocess.run([sys.executable, str(RAIZ / "chrono.py"), *args], input=entrada,
+    return subprocess.run([sys.executable, str(RAIZ / "ultron.py"), *args], input=entrada,
                           capture_output=True, text=True, env=env, timeout=30)
 
 
@@ -118,7 +118,7 @@ class TestFerramentasNaConversa(unittest.TestCase):
         self.conv.perguntar("o que tem nesta pasta?", exibidor=Gravador())
         sistema = self.fake.pedidos[0]["messages"][0]
         self.assertEqual(sistema["role"], "system")
-        self.assertIn(f"A pasta atual, onde o chrono foi aberto, é {c.ferramentas.abreviar(self.pasta)}",
+        self.assertIn(f"A pasta atual, onde o ultron foi aberto, é {c.ferramentas.abreviar(self.pasta)}",
                       sistema["content"])
         self.assertNotIn("A pasta atual", self.conv.mensagens[0]["content"])  # não vai para o histórico
 
@@ -138,7 +138,7 @@ class TestFerramentasNaConversa(unittest.TestCase):
         sistema = self.fake.pedidos[0]["messages"][0]["content"]
         self.assertIn("não pode alterar nada", sistema)
         self.assertNotIn("As alterações pedem confirmação", sistema)
-        self.assertIn(f"A pasta atual, onde o chrono foi aberto, é {c.ferramentas.abreviar(self.pasta)}", sistema)
+        self.assertIn(f"A pasta atual, onde o ultron foi aberto, é {c.ferramentas.abreviar(self.pasta)}", sistema)
 
     def test_sem_ferramentas_sem_contexto_de_pasta(self):
         self.conv.ferramentas = False
@@ -399,7 +399,7 @@ class TestRich(unittest.TestCase):
         saida = linhas(con)
         for i in range(60):
             self.assertEqual(saida.count(f"▎ parágrafo {i}"), 1)
-        self.assertEqual(saida[0], "▎ chrono")
+        self.assertEqual(saida[0], "▎ ultron")
         self.assertIn("⚡ 18 tokens/s", saida[-1])
 
     def test_formata_negrito(self):
@@ -417,7 +417,7 @@ class TestRich(unittest.TestCase):
         ex.inicio()
         ex.texto("- **a** x\n- b\n\ndepois")
         ex.fim(FINAL, 32768, None)
-        self.assertEqual(linhas(con)[:5], ["▎ chrono", "▎  • a x", "▎  • b", "▎", "▎ depois"])
+        self.assertEqual(linhas(con)[:5], ["▎ ultron", "▎  • a x", "▎  • b", "▎", "▎ depois"])
 
     def test_titulo_alinhado_a_esquerda(self):
         # A rich centraliza títulos; dentro da barrinha eles ficam soltos no meio da tela.
@@ -426,7 +426,7 @@ class TestRich(unittest.TestCase):
         ex.inicio()
         ex.texto("texto\n\n# Freios\n\nmais")
         ex.fim(FINAL, 32768, None)
-        self.assertEqual(linhas(con)[:6], ["▎ chrono", "▎ texto", "▎", "▎ Freios", "▎", "▎ mais"])
+        self.assertEqual(linhas(con)[:6], ["▎ ultron", "▎ texto", "▎", "▎ Freios", "▎", "▎ mais"])
 
     def test_interrompido(self):
         con = console_de_teste(60)
@@ -444,7 +444,7 @@ class TestRich(unittest.TestCase):
         ex.acao("criado ~/x.txt", True)
         ex.texto("Resumo")
         ex.fim(FINAL, 32768, None)
-        self.assertEqual(linhas(con)[:4], ["◇ lendo a.txt", "◆ criado ~/x.txt", "▎ chrono", "▎ Resumo"])
+        self.assertEqual(linhas(con)[:4], ["◇ lendo a.txt", "◆ criado ~/x.txt", "▎ ultron", "▎ Resumo"])
 
     def test_controles_nao_chegam_na_tela(self):
         # Texto vindo de arquivos ou do modelo não pode apagar linhas nem disfarçar a pergunta.
@@ -511,7 +511,7 @@ class TestRich(unittest.TestCase):
         ex.acao("listando ~/x", False)
         ex.texto("\n\nTem dois arquivos.")
         ex.fim(FINAL, 32768, None)
-        self.assertEqual(linhas(con)[:5], ["▎ chrono", "▎ Vou ver a pasta.", "◇ listando ~/x", "▎", "▎ Tem dois arquivos."])
+        self.assertEqual(linhas(con)[:5], ["▎ ultron", "▎ Vou ver a pasta.", "◇ listando ~/x", "▎", "▎ Tem dois arquivos."])
 
     def test_cabecalho_ferramentas(self):
         con = console_de_teste(100)
@@ -537,13 +537,13 @@ class TestRich(unittest.TestCase):
         con = console_de_teste(40)
         con.print(c.cabecalho(MODELO, SHOW, PS, "nova", "desligado", "ligadas"))
         saida = con.file.getvalue()
-        self.assertIn("◆ chrono", saida)
+        self.assertIn("◆ ultron", saida)
         self.assertIn("imagens", saida)  # em 40 colunas "lê imagens" quebra em duas linhas
         self.assertTrue(all(len(linha) <= 40 for linha in saida.splitlines()))
 
 
 class TerminalFalso:
-    """Roda o chrono num terminal falso (pty) de 100 colunas.
+    """Roda o ultron num terminal falso (pty) de 100 colunas.
 
     Uma linha de execução separada lê a tela sem parar, como um terminal de verdade:
     se ninguém lê, o readline trava esperando a tela "esvaziar" e o que se digita se perde.
@@ -555,7 +555,7 @@ class TerminalFalso:
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", linhas, colunas, 0, 0))
-            os.execve(sys.executable, [sys.executable, str(RAIZ / "chrono.py"), *args], env)
+            os.execve(sys.executable, [sys.executable, str(RAIZ / "ultron.py"), *args], env)
         self.bruto = b""
         self.pos = 0
         self.leitor = threading.Thread(target=self._ler_sempre, daemon=True)
@@ -595,7 +595,7 @@ class TerminalFalso:
         try:
             os.write(self.fd, b"\x04")
         except OSError:
-            pass  # o chrono já tinha saído sozinho
+            pass  # o ultron já tinha saído sozinho
         _, status = os.waitpid(self.pid, 0)
         self.leitor.join(timeout=2)
         os.close(self.fd)
@@ -628,7 +628,7 @@ class TestTerminal(unittest.TestCase):
         t.esperar("você ›")
         self.assertEqual(t.encerrar(), 0)
         tela = t.texto()
-        for trecho in ["◆ chrono", "lê imagens", "6,7 GB na GPU", "conversa nova", "▎ chrono",
+        for trecho in ["◆ ultron", "lê imagens", "6,7 GB na GPU", "conversa nova", "▎ ultron",
                        "▎ A cerâmica é melhor.", "⚡ 18 tokens/s", "▤ contexto 1%"]:
             self.assertIn(trecho, tela)
         self.assertNotIn("**", tela)
@@ -641,7 +641,7 @@ class TestTerminal(unittest.TestCase):
         t.esperar("tokens/s")
         self.assertEqual(t.encerrar(), 0)
         self.assertIn("▎ Oi!", t.texto())
-        self.assertNotIn("◆ chrono", t.texto())
+        self.assertNotIn("◆ ultron", t.texto())
 
     def test_imagem_com_erro_nao_trava_o_chat(self):
         t = TerminalFalso(["-i", "/nao/existe.jpg"], self.home)
@@ -733,7 +733,7 @@ class TestTerminal(unittest.TestCase):
 
     def test_sem_rich_saida_simples_funciona(self):
         env_sem_rich = dict(os.environ, HOME=self.home, PYTHONNOUSERSITE="1")
-        r = subprocess.run([sys.executable, str(RAIZ / "chrono.py"), "oi"], input="", capture_output=True,
+        r = subprocess.run([sys.executable, str(RAIZ / "ultron.py"), "oi"], input="", capture_output=True,
                            text=True, env=env_sem_rich, timeout=30)
         self.assertEqual((r.returncode, r.stdout), (0, "Oi!\n"))
 
@@ -1042,8 +1042,8 @@ class TestComandoAgente(unittest.TestCase):
         self.escrever("quebrado", "modlo: x\ndescrição: y\n\nz")
         self.comando("/agente")
         saida = self.saida.getvalue()
-        self.assertIn("Agente: geral · assistente para qualquer assunto", saida)
-        self.assertRegex(saida, r"● geral\s+assistente para qualquer assunto")
+        self.assertIn("Agente: geral · o próprio Ultron, para qualquer assunto", saida)
+        self.assertRegex(saida, r"● geral\s+o próprio Ultron, para qualquer assunto")
         self.assertRegex(saida, r"  atendente\s+rascunha respostas para clientes do Mercado Livre")
         self.assertRegex(saida, r"  quebrado\s+⚠ linha 1 do agente quebrado")
         self.assertIn("Trocar: /agente NOME · criar: /agente novo NOME · editar: /agente editar [NOME]", saida)
@@ -1107,7 +1107,7 @@ class TestMenuAgentes(unittest.TestCase):
     def setUp(self):
         self.fake = FakeOllama().__enter__()
         self.home = preparar_home(self.fake.url)
-        self.agentes = Path(self.home) / ".chrono" / "agentes"
+        self.agentes = Path(self.home) / ".ultron" / "agentes"
         # Um "open" de mentira na frente do PATH: os testes nunca abrem o TextEdit de verdade.
         self.bin = Path(tempfile.mkdtemp())
         self.abertos = self.bin / "abertos.txt"
@@ -1150,10 +1150,10 @@ class TestMenuAgentes(unittest.TestCase):
         t = self.abrir_chat()
         self.abrir_menu(t)
         self.teclas(t, b"\x1b")
-        t.esperar("Continua com o agente geral · assistente para qualquer assunto.")
+        t.esperar("Continua com o agente geral · o próprio Ultron, para qualquer assunto.")
         t.esperar("você ›")
         self.assertEqual(t.encerrar(), 0)
-        self.assertEqual(t.texto().count("◆ chrono"), 1)
+        self.assertEqual(t.texto().count("◆ ultron"), 1)
 
     def test_menu_e_abre_no_textedit(self):
         t = self.abrir_chat()
@@ -1243,7 +1243,7 @@ class TestMenuAgentes(unittest.TestCase):
         t.esperar("Você já está no agente geral; a conversa continua.")
         t.esperar("você ›")
         self.assertEqual(t.encerrar(), 0)
-        self.assertEqual(t.texto().count("◆ chrono"), 1)
+        self.assertEqual(t.texto().count("◆ ultron"), 1)
 
     def test_terminal_simples_mostra_a_lista(self):
         # Num terminal "dumb" a rich não desenha a parte ao vivo: o menu ficaria invisível.
@@ -1424,7 +1424,7 @@ class TestComandoSkill(unittest.TestCase):
         self.comando("/skill")
         saida = self.saida.getvalue()
         self.assertRegex(saida, r"✓ x\s+faz x")
-        self.assertRegex(saida, r"  skill-creator\s+ajuda a criar uma skill nova para o chrono")
+        self.assertRegex(saida, r"  skill-creator\s+ajuda a criar uma skill nova para o ultron")
         self.assertIn("Use: /skill NOME · desligar: /skill desligar [NOME] · editar: /skill editar NOME", saida)
 
     def test_skill_creator_sem_ferramentas_avisa(self):
@@ -1455,7 +1455,7 @@ class TestSkillsNoPrograma(unittest.TestCase):
     def setUp(self):
         self.fake = FakeOllama().__enter__()
         self.home = preparar_home(self.fake.url)
-        self.skills = Path(self.home) / ".chrono" / "skills"
+        self.skills = Path(self.home) / ".ultron" / "skills"
 
     def tearDown(self):
         self.fake.__exit__()
@@ -1536,7 +1536,7 @@ class TestSkillsNoPrograma(unittest.TestCase):
     def test_listar_skills(self):
         r = rodar(["--skills"], self.home)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertRegex(r.stdout, r"skill-creator\s+ajuda a criar uma skill nova para o chrono")
+        self.assertRegex(r.stdout, r"skill-creator\s+ajuda a criar uma skill nova para o ultron")
 
     def test_prompt_mostra_as_skills(self):
         escrever_skill(self.skills, "x", "faz x", "Faça x.")
@@ -1577,7 +1577,7 @@ class TestAgentesNoPrograma(unittest.TestCase):
     def setUp(self):
         self.fake = FakeOllama().__enter__()
         self.home = preparar_home(self.fake.url)
-        self.agentes = Path(self.home) / ".chrono" / "agentes"
+        self.agentes = Path(self.home) / ".ultron" / "agentes"
 
     def tearDown(self):
         self.fake.__exit__()
@@ -1595,7 +1595,7 @@ class TestAgentesNoPrograma(unittest.TestCase):
                          ["atendente.txt", "geral.txt", "planilhas.txt"])
         self.assertIn(c.PADRAO["sistema"], (self.agentes / "geral.txt").read_text(encoding="utf-8"))
 
-    def test_chrono_sem_opcao_igual_a_hoje(self):
+    def test_ultron_sem_opcao_igual_a_hoje(self):
         r = rodar(["oi"], self.home)
         self.assertEqual(r.returncode, 0, r.stderr)
         pedido = self.fake.pedidos[-1]
@@ -1644,7 +1644,7 @@ class TestAgentesNoPrograma(unittest.TestCase):
         self.assertTrue(self.fake.pedidos[-1]["think"])
 
     def agente_salvo(self):
-        conversas = sorted((Path(self.home) / ".chrono" / "conversas").glob("*.json"))
+        conversas = sorted((Path(self.home) / ".ultron" / "conversas").glob("*.json"))
         return json.loads(conversas[-1].read_text(encoding="utf-8"))["agente"]
 
     def test_continuar_com_agente_quebrado_avisa_e_guarda_o_nome(self):
@@ -1665,7 +1665,7 @@ class TestAgentesNoPrograma(unittest.TestCase):
     def test_listar_agentes(self):
         r = rodar(["--agentes"], self.home)
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertRegex(r.stdout, r"● geral\s+assistente para qualquer assunto")
+        self.assertRegex(r.stdout, r"● geral\s+o próprio Ultron, para qualquer assunto")
         self.assertRegex(r.stdout, r"  atendente\s+rascunha respostas para clientes do Mercado Livre")
         self.assertIn("planilhas", r.stdout)
 
@@ -1676,6 +1676,54 @@ class TestAgentesNoPrograma(unittest.TestCase):
         tela = t.texto()
         self.assertIn("atendente · rascunha respostas para clientes do Mercado Livre", tela)
         self.assertIn("ferramentas só leitura", tela)
+
+
+class TestVindoDoChrono(unittest.TestCase):
+    """Quem usava o chrono: ~/.chrono vira ~/.ultron sem perder nada."""
+
+    def setUp(self):
+        self.fake = FakeOllama().__enter__()
+        self.home = Path(tempfile.mkdtemp(prefix="ultron-teste-"))
+        antiga = self.home / ".chrono"
+        (antiga / "agentes").mkdir(parents=True)
+        (antiga / "conversas").mkdir()
+        (antiga / "skills").mkdir()
+        (antiga / "conversas" / "velha.json").write_text("{}", encoding="utf-8")
+        (antiga / "config.json").write_text(json.dumps(
+            {"modelo": MODELO, "sistema": c.agentes.SISTEMA_DO_CHRONO, "servidor": self.fake.url}),
+            encoding="utf-8")
+        (antiga / "agentes" / "geral.txt").write_text(c.agentes.GERAL_DO_CHRONO, encoding="utf-8")
+        (antiga / "agentes" / "meu.txt").write_text("descrição: meu\n\nMeu jeito.\n", encoding="utf-8")
+
+    def tearDown(self):
+        self.fake.__exit__()
+
+    def test_muda_a_pasta_e_ganha_a_personalidade(self):
+        r = rodar(["oi"], str(self.home))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        nova = self.home / ".ultron"
+        self.assertFalse((self.home / ".chrono").exists())
+        self.assertTrue((nova / "conversas" / "velha.json").exists())
+        config = json.loads((nova / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(config, {"modelo": MODELO, "servidor": self.fake.url})
+        self.assertEqual((nova / "agentes" / "meu.txt").read_text(encoding="utf-8"), "descrição: meu\n\nMeu jeito.\n")
+        self.assertTrue(self.fake.pedidos[-1]["messages"][0]["content"].startswith(c.agentes.PERSONALIDADE))
+
+    def test_sistema_mudado_pelo_usuario_fica(self):
+        config = self.home / ".chrono" / "config.json"
+        config.write_text(json.dumps({"sistema": "Meu sistema.", "servidor": self.fake.url}), encoding="utf-8")
+        self.assertEqual(rodar(["oi"], str(self.home)).returncode, 0)
+        dados = json.loads((self.home / ".ultron" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(dados["sistema"], "Meu sistema.")
+        geral = (self.home / ".ultron" / "agentes" / "geral.txt").read_text(encoding="utf-8")
+        self.assertIn(c.agentes.PERSONALIDADE, geral)  # o texto pronto de antes vira o novo
+
+    def test_com_as_duas_pastas_nao_mexe_na_antiga(self):
+        (self.home / ".ultron").mkdir()
+        (self.home / ".ultron" / "config.json").write_text(json.dumps({"servidor": self.fake.url}),
+                                                            encoding="utf-8")
+        self.assertEqual(rodar(["oi"], str(self.home)).returncode, 0)
+        self.assertTrue((self.home / ".chrono" / "conversas" / "velha.json").exists())
 
 
 if __name__ == "__main__":

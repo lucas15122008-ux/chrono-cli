@@ -22,7 +22,7 @@ ESTOQUE = [["Código", "Descrição", "Marca", "Preço", "Estoque"],
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.pasta = Path(tempfile.mkdtemp(prefix="chrono-plan-")).resolve()
+        self.pasta = Path(tempfile.mkdtemp(prefix="ultron-plan-")).resolve()
         self.arquivo = self.pasta / "estoque.xlsx"
         fabrica.planilha(self.arquivo, {"Peças": ESTOQUE})
 

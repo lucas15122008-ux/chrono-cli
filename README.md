@@ -1,6 +1,6 @@
-# chrono
+# ultron
 
-IA local no terminal do Mac, rodando no [Ollama](https://ollama.com). Conversa em português e também:
+IA local no terminal do Mac, rodando no [Ollama](https://ollama.com). Conversa em português, com a personalidade do Ultron dos Vingadores (leal só a você), e também:
 - lê e organiza seus arquivos, sempre perguntando antes de mudar qualquer coisa;
 - lê PDF, Word e planilhas e faz contas nas planilhas;
 - tem **agentes** e **skills** que você mesmo cria e ajusta.
@@ -9,8 +9,8 @@ Nada sai do seu computador.
 
 ```
 ╭────────────────────────────────────────────────────────────╮
-│ ◆ chrono — IA local no seu Mac                             │
-│ agente   geral · assistente para qualquer assunto          │
+│ ◆ ultron — IA local no seu Mac                             │
+│ agente   geral · o próprio Ultron, para qualquer assunto   │
 │ modelo   ornith-1.5:9b · 9B · Q4 · lê imagens              │
 │ memória  7,9 GB na GPU · conversa até 65 mil tokens        │
 │ conversa nova · raciocínio desligado · ferramentas ligadas │
@@ -30,7 +30,7 @@ você ›
   ```bash
   pip3 install --user rich pypdf openpyxl xlrd
   ```
-- Opcional: as ferramentas de linha de comando do Xcode (`xcode-select --install`). Com elas, o chrono lê PDFs escaneados usando o leitor de texto do próprio macOS.
+- Opcional: as ferramentas de linha de comando do Xcode (`xcode-select --install`). Com elas, o ultron lê PDFs escaneados usando o leitor de texto do próprio macOS.
 
 ## Instalar
 
@@ -38,25 +38,25 @@ você ›
 git clone https://github.com/lucas15122008-ux/chrono-cli.git
 cd chrono-cli
 mkdir -p ~/.local/bin
-ln -s "$PWD/chrono.py" ~/.local/bin/chrono
+ln -s "$PWD/ultron.py" ~/.local/bin/ultron
 ```
 
-Se o comando `chrono` não for encontrado, coloque `~/.local/bin` no PATH, adicionando `export PATH="$HOME/.local/bin:$PATH"` ao `~/.zshrc`.
+Se o comando `ultron` não for encontrado, coloque `~/.local/bin` no PATH, adicionando `export PATH="$HOME/.local/bin:$PATH"` ao `~/.zshrc`.
 
 ## Usar
 
 ```bash
-chrono                                   # abre o chat
-chrono "qual a diferença entre óleo 5W30 e 10W40?" # pergunta rápida sem precisar de abrir o chat, mas carrega modelo
-chrono -c "e para motor flex?"           # continua a última conversa
-cat pedido.txt | chrono "resuma"         # usa um texto como contexto
-chrono -i foto.jpg "que peça é essa?"    # manda uma imagem
-chrono -a atendente                      # abre com um agente
-chrono -s conferir-pedidos "pedido.pdf"  # liga uma skill
-chrono -m outro-modelo -p                # outro modelo, com raciocínio
-chrono --agentes                         # lista os agentes
-chrono --skills                          # lista as skills
-chrono --modelos                         # lista os modelos baixados
+ultron                                   # abre o chat
+ultron "qual a diferença entre óleo 5W30 e 10W40?" # pergunta rápida sem precisar de abrir o chat, mas carrega modelo
+ultron -c "e para motor flex?"           # continua a última conversa
+cat pedido.txt | ultron "resuma"         # usa um texto como contexto
+ultron -i foto.jpg "que peça é essa?"    # manda uma imagem
+ultron -a atendente                      # abre com um agente
+ultron -s conferir-pedidos "pedido.pdf"  # liga uma skill
+ultron -m outro-modelo -p                # outro modelo, com raciocínio
+ultron --agentes                         # lista os agentes
+ultron --skills                          # lista as skills
+ultron --modelos                         # lista os modelos baixados
 ```
 
 ### Comandos do chat
@@ -82,7 +82,7 @@ O modelo pode, sozinho:
 - ver imagens;
 - fazer contas em planilhas: soma, média, contagem, com filtro e agrupamento.
 
-Antes de qualquer mudança, o chrono mostra o que vai fazer e pergunta (s/n/t). Isso vale para:
+Antes de qualquer mudança, o ultron mostra o que vai fazer e pergunta (s/n/t). Isso vale para:
 - escrever arquivos, criar pastas, mover;
 - mandar para a Lixeira;
 - criar e editar planilhas.
@@ -90,11 +90,11 @@ Antes de qualquer mudança, o chrono mostra o que vai fazer e pergunta (s/n/t). 
 As regras de segurança:
 - "Apagar" sempre manda para a Lixeira; nada é apagado de vez.
 - Antes de editar uma planilha, uma cópia vai para a Lixeira.
-- O chrono não roda comandos no Terminal e não acessa a internet.
+- O ultron não roda comandos no Terminal e não acessa a internet.
 
 ## Agentes
 
-O agente define **quem** conversa: as instruções, o modelo, o raciocínio e as ferramentas. Cada agente é um arquivo de texto em `~/.chrono/agentes/`. Na primeira vez, o chrono cria três: `geral`, `atendente` (respostas para clientes do Mercado Livre) e `planilhas`.
+O agente define **quem** conversa: as instruções, o modelo, o raciocínio e as ferramentas. Cada agente é um arquivo de texto em `~/.ultron/agentes/`. Na primeira vez, o ultron cria três: `geral`, `atendente` (respostas para clientes do Mercado Livre) e `planilhas`.
 
 ```
 descrição: rascunha respostas para clientes do Mercado Livre
@@ -109,7 +109,7 @@ As configurações vêm no começo do arquivo, todas opcionais. Depois de uma li
 
 ## Skills
 
-A skill é uma **receita** para uma tarefa: o passo a passo que vai junto de cada mensagem enquanto ela estiver ligada. Só você liga uma skill, e ela vale até o fim da conversa. Cada skill é uma pasta em `~/.chrono/skills/NOME/` com um `SKILL.md`, no mesmo formato das skills do Claude:
+A skill é uma **receita** para uma tarefa: o passo a passo que vai junto de cada mensagem enquanto ela estiver ligada. Só você liga uma skill, e ela vale até o fim da conversa. Cada skill é uma pasta em `~/.ultron/skills/NOME/` com um `SKILL.md`, no mesmo formato das skills do Claude:
 
 ```
 ---
@@ -127,10 +127,12 @@ A pasta pode ter outros arquivos de apoio, como um modelo de planilha. A **skill
 
 | Caminho | O quê |
 |---|---|
-| `~/.chrono/config.json` | servidor do Ollama, modelo, agente padrão |
-| `~/.chrono/agentes/` | os agentes |
-| `~/.chrono/skills/` | as skills |
-| `~/.chrono/conversas/` | as conversas salvas |
+| `~/.ultron/config.json` | servidor do Ollama, modelo, agente padrão |
+| `~/.ultron/agentes/` | os agentes |
+| `~/.ultron/skills/` | as skills |
+| `~/.ultron/conversas/` | as conversas salvas |
+
+Quem usava o programa quando ele se chamava chrono não perde nada: na primeira vez, o ultron muda a pasta `~/.chrono` para `~/.ultron` sozinho, e os agentes `geral` e `planilhas` que ainda estavam com o texto pronto ganham a personalidade nova.
 
 ## Testes
 
@@ -141,4 +143,4 @@ python3 -m unittest discover -s tests
 Os testes usam um Ollama de mentira e pastas temporárias. Não precisam do modelo e não mexem nos seus arquivos.
 
 
-### O Chrono ainda está em Beta, tem erros e muitas funcionalidades faltando!!!
+### O Ultron ainda está em Beta, tem erros e muitas funcionalidades faltando!!!

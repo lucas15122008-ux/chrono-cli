@@ -8,7 +8,7 @@ import os
 import shutil
 import tempfile
 
-RAIZ = tempfile.mkdtemp(prefix="chrono-testes-")
+RAIZ = tempfile.mkdtemp(prefix="ultron-testes-")
 tempfile.tempdir = RAIZ
-os.environ["TMPDIR"] = RAIZ  # o chrono que os testes abrem também usa esta pasta
+os.environ["TMPDIR"] = RAIZ  # o ultron que os testes abrem também usa esta pasta
 atexit.register(shutil.rmtree, RAIZ, True)

@@ -13,13 +13,13 @@ import documentos as d  # noqa: E402
 import fabrica  # noqa: E402
 
 # O leitor de PDF escaneado é compilado uma vez só para todos os testes.
-PROGRAMA_OCR = Path(tempfile.mkdtemp(prefix="chrono-ocr-")) / "chrono-ocr"
+PROGRAMA_OCR = Path(tempfile.mkdtemp(prefix="ultron-ocr-")) / "ultron-ocr"
 tem_swift = shutil.which("swiftc") is not None
 
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self.pasta = Path(tempfile.mkdtemp(prefix="chrono-doc-")).resolve()
+        self.pasta = Path(tempfile.mkdtemp(prefix="ultron-doc-")).resolve()
         remendo = mock.patch.object(d, "PROGRAMA_OCR", PROGRAMA_OCR)
         remendo.start()
         self.addCleanup(remendo.stop)

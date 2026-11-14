@@ -1,6 +1,6 @@
 // Leitor de texto de páginas de PDF escaneadas, com o reconhecimento de texto do próprio macOS (Vision).
-// Uso: chrono-ocr arquivo.pdf 1,2,3  →  JSON: [{"pagina": 1, "texto": "..."}]
-// O chrono compila este arquivo sozinho na primeira vez que encontra um PDF escaneado.
+// Uso: ultron-ocr arquivo.pdf 1,2,3  →  JSON: [{"pagina": 1, "texto": "..."}]
+// O ultron compila este arquivo sozinho na primeira vez que encontra um PDF escaneado.
 import Foundation
 import PDFKit
 import Vision

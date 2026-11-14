@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""chrono: conversa com uma IA local (Ollama) pelo terminal."""
+"""ultron: conversa com uma IA local (Ollama) pelo terminal."""
 
 import argparse
 import base64
@@ -54,13 +54,14 @@ else:
 
 # Cores do painel.
 ROXO = "#bfddf3"    # barrinha da resposta
-LILAS = "#AFA9EC"   # marca "chrono"
+LILAS = "#AFA9EC"   # marca "ultron"
 VERDE = "#5DCAA5"   # "você ›"
 CINZA = "#888780"   # detalhes
 AMBAR = "#EF9F27"   # animação de espera
 BORDA = "#5F5E5A"   # caixa do cabeçalho
 
-PASTA = Path.home() / ".chrono"
+PASTA = Path.home() / ".ultron"
+PASTA_DO_CHRONO = Path.home() / ".chrono"  # onde os dados ficavam quando o programa se chamava chrono
 CONFIG = PASTA / "config.json"
 CONVERSAS = PASTA / "conversas"
 DIGITADOS = PASTA / "digitados"
@@ -69,31 +70,27 @@ PASTA_SKILLS = PASTA / "skills"
 
 PADRAO = {
     "modelo": "ornith-1.5:9b",
-    "sistema": (
-        "Você é um assistente útil que roda no terminal do usuário. "
-        "Responda sempre em português do Brasil, de forma clara e direta. "
-        "Evite tabelas e formatação pesada."
-    ),
+    "sistema": agentes.PERSONALIDADE,
     "pensar": False,
     "servidor": "http://localhost:11434",
     "agente": "geral",
 }
 
 EXEMPLOS = """exemplos:
-  chrono                                   abre o chat
-  chrono "qual a diferença entre óleo 5W30 e 10W40?"
-  chrono -c "e para motor flex?"           continua a última conversa
-  cat pedido.txt | chrono "resuma"         usa um texto como contexto
-  chrono -i foto.jpg "que peça é essa?"    manda uma imagem
-  chrono -a atendente                      abre o chat com o agente atendente
-  chrono --agentes                         lista os agentes
-  chrono -s conferir-pedidos "pedido.pdf"  liga uma skill (pode repetir o -s)
-  chrono --skills                          lista as skills
+  ultron                                   abre o chat
+  ultron "qual a diferença entre óleo 5W30 e 10W40?"
+  ultron -c "e para motor flex?"           continua a última conversa
+  cat pedido.txt | ultron "resuma"         usa um texto como contexto
+  ultron -i foto.jpg "que peça é essa?"    manda uma imagem
+  ultron -a atendente                      abre o chat com o agente atendente
+  ultron --agentes                         lista os agentes
+  ultron -s conferir-pedidos "pedido.pdf"  liga uma skill (pode repetir o -s)
+  ultron --skills                          lista as skills
 
-Os agentes ficam em ~/.chrono/agentes/ (um arquivo de texto cada, para editar no TextEdit).
-O servidor e o agente padrão ficam em ~/.chrono/config.json.
-As skills ficam em ~/.chrono/skills/ (uma pasta com um SKILL.md cada).
-As conversas ficam salvas em ~/.chrono/conversas/."""
+Os agentes ficam em ~/.ultron/agentes/ (um arquivo de texto cada, para editar no TextEdit).
+O servidor e o agente padrão ficam em ~/.ultron/config.json.
+As skills ficam em ~/.ultron/skills/ (uma pasta com um SKILL.md cada).
+As conversas ficam salvas em ~/.ultron/conversas/."""
 
 AJUDA_CHAT = """Comandos:
   /nova              começa uma conversa nova
@@ -119,7 +116,31 @@ def cor(codigo, texto, fluxo=sys.stdout):
     return f"\033[{codigo}m{texto}\033[0m" if fluxo.isatty() else texto
 
 
+def trazer_do_chrono():
+    """Na primeira vez como ultron, muda ~/.chrono (conversas, agentes, skills) para ~/.ultron.
+
+    O "sistema" do config.json e os agentes que ainda têm o texto pronto do chrono ganham a
+    personalidade do Ultron; o que o usuário mudou fica como está.
+    """
+    if PASTA.exists() or not PASTA_DO_CHRONO.is_dir():
+        return False
+    try:
+        PASTA_DO_CHRONO.rename(PASTA)
+    except OSError as e:
+        raise ErroIA(f"Não consegui mudar {PASTA_DO_CHRONO} para {PASTA}: {e.strerror or e}")
+    try:
+        dados = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
+    except ValueError:
+        dados = {}  # o carregar_config avisa do erro
+    if dados.get("sistema") == agentes.SISTEMA_DO_CHRONO:
+        del dados["sistema"]  # sem ele, vale o PADRAO
+        CONFIG.write_text(json.dumps(dados, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    agentes.atualizar_do_chrono(PASTA_AGENTES, PADRAO["sistema"])
+    return True
+
+
 def carregar_config():
+    trazer_do_chrono()
     PASTA.mkdir(exist_ok=True)
     if not CONFIG.exists():
         CONFIG.write_text(json.dumps(PADRAO, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -509,7 +530,7 @@ LIMITE_RODADAS = 10
 # modelo real, ele pedia o caminho dos arquivos em vez de usar as ferramentas.
 CONTEXTO_FERRAMENTAS = (
     "\n\nVocê tem ferramentas para ver e organizar os arquivos do Mac do usuário. "
-    "A pasta atual, onde o chrono foi aberto, é {pasta}: quando o usuário falar de \"esta pasta\" "
+    "A pasta atual, onde o ultron foi aberto, é {pasta}: quando o usuário falar de \"esta pasta\" "
     "ou citar um arquivo sem caminho, é dela que ele fala. Use as ferramentas por conta própria "
     "sempre que precisar, em vez de pedir caminhos ao usuário: liste a pasta ou procure o arquivo "
     "pelo nome. As alterações pedem confirmação ao usuário automaticamente, então não pergunte "
@@ -520,14 +541,14 @@ CONTEXTO_FERRAMENTAS = (
 SEM_CRIAR_SKILL = (
     "\n\nA ferramenta criar_skill não está disponível agora: no fim, em vez de chamá-la, mostre o "
     "SKILL.md completo (o cabeçalho com name e description e as instruções) para o usuário copiar e "
-    "salvar em ~/.chrono/skills/NOME/SKILL.md."
+    "salvar em ~/.ultron/skills/NOME/SKILL.md."
 )
 
 # A versão para agentes "ferramentas: só leitura": sem o convite para alterar arquivos.
 CONTEXTO_LEITURA = (
     "\n\nVocê tem ferramentas para ver e ler os arquivos do Mac do usuário, mas não pode alterar nada: "
     "não crie, não mova, não apague e não mude arquivos. "
-    "A pasta atual, onde o chrono foi aberto, é {pasta}: quando o usuário falar de \"esta pasta\" "
+    "A pasta atual, onde o ultron foi aberto, é {pasta}: quando o usuário falar de \"esta pasta\" "
     "ou citar um arquivo sem caminho, é dela que ele fala. Use as ferramentas por conta própria "
     "sempre que precisar, em vez de pedir caminhos ao usuário: liste a pasta ou procure o arquivo "
     "pelo nome."
@@ -801,7 +822,7 @@ class ExibidorRico:
 
     def texto(self, pedaco):
         if self.impressos == 0 and not self.resto:
-            self.console.print(Barra(Text("chrono", style=LILAS)))
+            self.console.print(Barra(Text("ultron", style=LILAS)))
         blocos, self.resto = separar_blocos(self.resto + limpar(pedaco))
         for bloco in blocos:
             self.console.print(self._bloco(bloco))
@@ -841,7 +862,7 @@ def cabecalho(nome, show, ps, conversa, raciocinio, ferramentas, agente=""):
     linhas = [("agente", Text(agente))] if agente else []  # Text: colchetes no nome não viram estilo
     for rotulo, valor in linhas + resumo_modelo(nome, show, ps) + [("conversa", estado)]:
         tabela.add_row(rotulo, valor)
-    titulo = Text.assemble(("◆ chrono", LILAS), (" — IA local no seu Mac", CINZA))
+    titulo = Text.assemble(("◆ ultron", LILAS), (" — IA local no seu Mac", CINZA))
     return Panel(Group(titulo, tabela), box=box.ROUNDED, border_style=BORDA, expand=False)
 
 
@@ -859,7 +880,7 @@ def lista_de_agentes(atual):
     """Os agentes, um por linha, com a descrição; o atual marcado com ●."""
     lista = agentes.listar(PASTA_AGENTES)
     if not lista:
-        return "Ainda não há agentes em ~/.chrono/agentes."
+        return "Ainda não há agentes em ~/.ultron/agentes."
     largura = max(len(nome) for nome, _ in lista)
     marca = (lambda nome: "●" if atual and agentes.normalizar(nome) == agentes.normalizar(atual) else " ")
     return "\n".join(f"{marca(nome)} {nome.ljust(largura)}   {descricao}" for nome, descricao in lista)
@@ -982,7 +1003,7 @@ def comando(conversa, texto, pendentes, console):
 
 
 def abrir_no_textedit(caminho):
-    """Abre o arquivo no TextEdit: um comando fixo do chrono, nunca escolhido pelo modelo."""
+    """Abre o arquivo no TextEdit: um comando fixo do ultron, nunca escolhido pelo modelo."""
     try:
         abriu = subprocess.run(["open", "-e", str(caminho)], capture_output=True, check=False).returncode == 0
     except OSError:
@@ -1096,7 +1117,7 @@ def lista_de_skills(ligadas):
     """As skills, uma por linha, com a descrição; as ligadas marcadas com ✓."""
     lista = skills.listar(PASTA_SKILLS)
     if not lista:
-        return "Ainda não há skills em ~/.chrono/skills."
+        return "Ainda não há skills em ~/.ultron/skills."
     largura = max(len(nome) for nome, _ in lista)
     ligadas = {skills.normalizar(nome) for nome in ligadas}
     return "\n".join(f"{'✓' if skills.normalizar(nome) in ligadas else ' '} {nome.ljust(largura)}   {descricao}"
@@ -1261,7 +1282,7 @@ def agente_ou_aviso(nome):
 
 def main():
     p = argparse.ArgumentParser(
-        prog="chrono",
+        prog="ultron",
         description="Conversa com uma IA local (Ollama) pelo terminal.",
         epilog=EXEMPLOS,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -1289,7 +1310,7 @@ def main():
             agentes.criar_prontos(PASTA_AGENTES, config["sistema"])
             skills.criar_prontas(PASTA_SKILLS)
         except OSError:
-            pass  # sem os agentes e skills prontos, o chrono funciona com o config.json, como antes
+            pass  # sem os agentes e skills prontos, o ultron funciona com o config.json, como antes
         if args.modelos:
             print("\n".join(listar_modelos(config)))
             return 0
@@ -1307,10 +1328,10 @@ def main():
             pergunta = f"{pergunta}\n\n{sys.stdin.read()}"
         pergunta = pergunta.strip()
 
-        # A rich só é necessária quando o chrono desenha na tela.
+        # A rich só é necessária quando o ultron desenha na tela.
         na_tela = sys.stdout.isatty() or (not pergunta and sys.stdin.isatty())
         if na_tela and Console is None:
-            sys.stderr.write("O chrono precisa da biblioteca rich. Instale com: pip3 install --user rich\n")
+            sys.stderr.write("O ultron precisa da biblioteca rich. Instale com: pip3 install --user rich\n")
             return 1
         console = Console(highlight=False) if na_tela else None
 

@@ -4,7 +4,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MODELO = "ornith-1.5:9b"  # o mesmo do padrão do chrono
+MODELO = "ornith-1.5:9b"  # o mesmo do padrão do ultron
 QUEBRADO = "grande:70b"  # existe, mas não cabe na memória: /api/show responde, carregar falha
 OUTRO = "leve:4b"  # um segundo modelo que funciona, para os agentes com modelo próprio
 SHOW = {

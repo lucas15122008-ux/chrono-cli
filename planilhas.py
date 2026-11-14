@@ -1,4 +1,4 @@
-"""Contas, criação e edição de planilhas do Excel, para as ferramentas do chrono.
+"""Contas, criação e edição de planilhas do Excel, para as ferramentas do ultron.
 
 As contas são feitas aqui, em Python, e não pelo modelo: um modelo pequeno erraria ao somar
 milhares de preços de cabeça. A leitura das planilhas vem do documentos.py.
