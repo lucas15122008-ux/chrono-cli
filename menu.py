@@ -16,10 +16,8 @@ from typing import Optional, Tuple
 from rich.live import Live
 from rich.text import Text
 
-# As mesmas cores do ultron.
-AZUL = "#bfddf3"
-CINZA = "#888780"
-ERRO = "red"
+from cores import BRILHO, DETALHE, ERRO
+
 
 SETAS = {b"[A": "cima", b"OA": "cima", b"[B": "baixo", b"OB": "baixo"}
 
@@ -89,18 +87,18 @@ class Menu:
         # Uma linha por item, montada à mão: numa tabela, um detalhe comprido (um erro) apertava
         # as outras colunas até sumir com o ▸ e o ●.
         nome, _, dica = self.titulo.partition("   ")
-        yield Text.assemble((nome, LILAS), ("   " + dica if dica else "", CINZA),
+        yield Text.assemble((nome, BRILHO), ("   " + dica if dica else "", DETALHE),
                             no_wrap=True, overflow="ellipsis")
         largura = max(len(item.rotulo) for item in self.itens)
         espaco = max(options.max_width - largura - 5, 0)  # "▸ ● " antes e um espaço depois do nome
         for numero, item in enumerate(self.itens):
             escolhido = numero == self.posicao
             linha = Text(no_wrap=True, overflow="ellipsis")
-            linha.append("▸ " if escolhido else "  ", style=LILAS)
-            linha.append(item.marca + " ", style=LILAS)
-            linha.append(item.rotulo.ljust(largura), style=f"bold {LILAS}" if escolhido else None)
+            linha.append("▸ " if escolhido else "  ", style=BRILHO)
+            linha.append(item.marca + " ", style=BRILHO)
+            linha.append(item.rotulo.ljust(largura), style=f"bold {BRILHO}" if escolhido else None)
             if item.detalhe and espaco:
-                detalhe = Text(item.detalhe, style=ERRO if item.erro else CINZA)
+                detalhe = Text(item.detalhe, style=ERRO if item.erro else DETALHE)
                 detalhe.truncate(espaco, overflow="ellipsis")
                 linha.append(" ")
                 linha.append(detalhe)
@@ -154,8 +152,8 @@ class _Campo:
         self.rotulo, self.dica, self.texto = rotulo, dica, ""
 
     def __rich__(self):
-        return Text.assemble((self.rotulo + " ", LILAS), self.texto, ("▏", LILAS),
-                             ("   " + self.dica if self.dica else "", CINZA), no_wrap=True, overflow="ellipsis")
+        return Text.assemble((self.rotulo + " ", BRILHO), self.texto, ("▏", BRILHO),
+                             ("   " + self.dica if self.dica else "", DETALHE), no_wrap=True, overflow="ellipsis")
 
 
 def ler_texto(console, rotulo, dica="") -> Optional[str]:

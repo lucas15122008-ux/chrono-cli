@@ -17,6 +17,7 @@ from pathlib import Path
 import agentes
 import ferramentas
 import skills
+from cores import BRILHO, CIANO, DETALHE, ESPERA, NUCLEO, PROFUNDO
 
 try:
     import readline  # setas e histórico do que você digita no chat
@@ -28,12 +29,15 @@ try:
     from rich.console import Console, Group
     from rich.live import Live
     from rich.markdown import Heading, Markdown
+    from rich.measure import Measurement
     from rich.panel import Panel
     from rich.segment import Segment
     from rich.spinner import Spinner
     from rich.style import Style
     from rich.table import Table
     from rich.text import Text
+
+    import logo
 except ImportError:  # sem a rich, só a saída simples (arquivo ou pipe) funciona
     Console = None
 else:
@@ -52,13 +56,6 @@ else:
             opcoes.setdefault("hyperlinks", False)
             super().__init__(texto, **opcoes)
 
-# Cores do painel.
-AZUL = "#bfddf3"    # barrinha da resposta
-LILAS = "#AFA9EC"   # marca "ultron"
-VERDE = "#5DCAA5"   # "você ›"
-CINZA = "#888780"   # detalhes
-AMBAR = "#EF9F27"   # animação de espera
-BORDA = "#5F5E5A"   # caixa do cabeçalho
 
 PASTA = Path.home() / ".ultron"
 PASTA_DO_CHRONO = Path.home() / ".chrono"  # onde os dados ficavam quando o programa se chamava chrono
@@ -658,7 +655,7 @@ class Barra:
     uma linha só com a barrinha vem antes, separando este bloco do anterior.
     """
 
-    def __init__(self, conteudo, cor=AZUL, separar=False):
+    def __init__(self, conteudo, cor=CIANO, separar=False):
         self.conteudo = conteudo
         self.cor = cor
         self.separar = separar
@@ -734,7 +731,7 @@ class Espera:
     def __init__(self, fase="carregando o modelo"):
         self.fase = fase
         self.comeco = time.monotonic()
-        self.spinner = Spinner("dots", style=AMBAR)
+        self.spinner = Spinner("dots", style=ESPERA)
 
     def trocar(self, fase):
         self.fase = fase
@@ -742,7 +739,7 @@ class Espera:
 
     def __rich_console__(self, console, options):
         segundos = fmt_segundos(time.monotonic() - self.comeco)
-        self.spinner.text = Text(f"{self.fase}… {segundos}", style=AMBAR)
+        self.spinner.text = Text(f"{self.fase}… {segundos}", style=ESPERA)
         yield self.spinner
 
 
@@ -786,7 +783,7 @@ class ExibidorRico:
 
     def acao(self, resumo, alterou):
         self._fechar_texto()
-        simbolo, estilo = ("◆", LILAS) if alterou else ("◇", CINZA)
+        simbolo, estilo = ("◆", BRILHO) if alterou else ("◇", DETALHE)
         self.console.print(Text(f"{simbolo} {limpar(resumo)}", style=estilo))
         self.espera.trocar("pensando")  # agora o modelo lê o resultado
         if self.ao_vivo is not None:
@@ -798,7 +795,7 @@ class ExibidorRico:
             return ""
         self._parar()
         if detalhe:
-            self.console.print(Barra(Text(limpar(detalhe), style=CINZA), cor=CINZA))
+            self.console.print(Barra(Text(limpar(detalhe), style=DETALHE), cor=DETALHE))
         try:
             # O que foi digitado antes de a pergunta aparecer não pode respondê-la.
             termios.tcflush(sys.stdin.fileno(), termios.TCIFLUSH)
@@ -807,7 +804,7 @@ class ExibidorRico:
         if readline:  # a resposta ("s") não entra no histórico do que se digita no chat
             readline.set_auto_history(False)
         try:
-            resposta = ler_resposta(prompt_colorido(self.console, f"? {limpar(pergunta)} (s/n/t)", AMBAR))
+            resposta = ler_resposta(prompt_colorido(self.console, f"? {limpar(pergunta)} (s/n/t)", ESPERA))
         except (KeyboardInterrupt, EOFError):
             self.console.print()
             resposta = ""
@@ -822,7 +819,7 @@ class ExibidorRico:
 
     def texto(self, pedaco):
         if self.impressos == 0 and not self.resto:
-            self.console.print(Barra(Text("ultron", style=LILAS)))
+            self.console.print(Barra(Text("ultron", style=BRILHO)))
         blocos, self.resto = separar_blocos(self.resto + limpar(pedaco))
         for bloco in blocos:
             self.console.print(self._bloco(bloco))
@@ -846,24 +843,51 @@ class ExibidorRico:
     def fim(self, metricas, contexto_total, pensou):
         self._parar()
         if metricas:
-            self.console.print(Text("  " + linha_detalhes(metricas, contexto_total, pensou), style=CINZA))
+            self.console.print(Text("  " + linha_detalhes(metricas, contexto_total, pensou), style=DETALHE))
 
     def interrompido(self):
         self._parar()
-        self.console.print(Text("  [interrompido]", style=CINZA))
+        self.console.print(Text("  [interrompido]", style=DETALHE))
+
+
+class ComLogo:
+    """O logo à esquerda do cabeçalho, quando cabe e o terminal mostra as cores; senão, só o cabeçalho."""
+
+    # Terminal mais estreito que isso: o texto ao lado do logo quebraria demais. Vale a largura do
+    # terminal, não a do espaço dentro da caixa: a caixa se ajusta ao conteúdo, e a medida e o
+    # desenho precisam escolher a mesma coisa.
+    LARGURA_MINIMA = 90
+
+    def __init__(self, conteudo):
+        self.conteudo = conteudo
+
+    def _escolher(self, console):
+        if console.width < self.LARGURA_MINIMA or console.color_system not in ("256", "truecolor"):
+            return self.conteudo
+        grade = Table.grid(padding=(0, 2))
+        grade.add_column(width=logo.LARGURA, vertical="middle")
+        grade.add_column(vertical="middle")
+        grade.add_row(Group(*logo.linhas()), self.conteudo)
+        return grade
+
+    def __rich_console__(self, console, options):
+        yield self._escolher(console)
+
+    def __rich_measure__(self, console, options):
+        return Measurement.get(console, options, self._escolher(console))
 
 
 def cabecalho(nome, show, ps, conversa, raciocinio, ferramentas, agente=""):
     """Caixa mostrada ao abrir o chat, com o agente e os dados do modelo e da conversa."""
     tabela = Table.grid(padding=(0, 1))
-    tabela.add_column(style=CINZA, min_width=8, no_wrap=True)
+    tabela.add_column(style=DETALHE, min_width=8, no_wrap=True)
     tabela.add_column()
     estado = f"{conversa} · raciocínio {raciocinio} · ferramentas {ferramentas}"
     linhas = [("agente", Text(agente))] if agente else []  # Text: colchetes no nome não viram estilo
     for rotulo, valor in linhas + resumo_modelo(nome, show, ps) + [("conversa", estado)]:
         tabela.add_row(rotulo, valor)
-    titulo = Text.assemble(("◆ ultron", LILAS), (" — IA local no seu Mac", CINZA))
-    return Panel(Group(titulo, tabela), box=box.ROUNDED, border_style=BORDA, expand=False)
+    titulo = Text.assemble(("◆ ultron", BRILHO), (" — IA local no seu Mac", DETALHE))
+    return Panel(ComLogo(Group(titulo, tabela)), box=box.ROUNDED, border_style=PROFUNDO, expand=False)
 
 
 def descrever_agente(conversa):
@@ -886,8 +910,8 @@ def lista_de_agentes(atual):
     return "\n".join(f"{marca(nome)} {nome.ljust(largura)}   {descricao}" for nome, descricao in lista)
 
 
-def prompt_colorido(console, texto="você ›", cor=VERDE):
-    """Prompt colorido ("você › " em verde), pronto para o input().
+def prompt_colorido(console, texto="você ›", cor=NUCLEO):
+    """Prompt colorido ("você › " na cor do núcleo do holograma), pronto para o input().
 
     O código da cor vai entre \\001 e \\002 para o readline não contá-lo como letras.
     Só vai o código que liga a cor: o readline do Mac escreve esses trechos todos antes
@@ -943,7 +967,7 @@ def abrir(console, conversa):
     ps = estado_ollama(conversa.config, conversa.modelo)
     console.print(cabecalho(conversa.modelo, conversa.show, ps, conversa.descricao(), raciocinio,
                             estado_ferramentas, descrever_agente(conversa)))
-    console.print(Text("/ajuda mostra os comandos · Ctrl+D sai", style=CINZA))
+    console.print(Text("/ajuda mostra os comandos · Ctrl+D sai", style=DETALHE))
 
 
 def comando(conversa, texto, pendentes, console):

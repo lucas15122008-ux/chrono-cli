@@ -528,7 +528,7 @@ class TestRich(unittest.TestCase):
         # O readline do Mac (libedit) escreve todos os trechos entre \001 e \002 antes do texto,
         # então só o código que liga a cor pode ir no prompt; quem desliga é o ler_entrada.
         con = Console(file=io.StringIO(), force_terminal=True, color_system="256")
-        self.assertEqual(c.prompt_colorido(con), "\001\x1b[38;5;79m\002você › ")
+        self.assertEqual(c.prompt_colorido(con), "\001\x1b[38;5;195m\002você › ")
 
     def test_prompt_sem_cor(self):
         self.assertEqual(c.prompt_colorido(console_de_teste(60)), "você › ")

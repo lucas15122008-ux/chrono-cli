@@ -123,6 +123,12 @@ description: confere um pedido de fornecedor contra a planilha de preços
 
 A pasta pode ter outros arquivos de apoio, como um modelo de planilha. A **skill-creator** já vem pronta: ligue com `/skill skill-creator` e diga que skill você quer. Ela te entrevista, escreve a receita e salva depois do seu "s".
 
+## Visual
+
+As cores do ultron são as do holograma azul do Ultron em Vingadores: Era de Ultron, do núcleo quase branco ao azul profundo (ficam em `cores.py`). Ao abrir o chat, o logo, a esfera do holograma (`logo.py`), aparece ao lado do cabeçalho quando o terminal tem 90 colunas ou mais.
+
+Para o Terminal do Mac ficar no mesmo tema, abra `terminal/Ultron.terminal` (dois cliques) e, em Terminal › Ajustes › Perfis, escolha Ultron e clique em Padrão. O ícone grande, para atalhos e para o Dock, é o `terminal/ultron-icone.png`.
+
 ## Onde ficam as coisas
 
 | Caminho | O quê |
