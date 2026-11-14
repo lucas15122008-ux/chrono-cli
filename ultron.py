@@ -53,7 +53,7 @@ else:
             super().__init__(texto, **opcoes)
 
 # Cores do painel.
-ROXO = "#bfddf3"    # barrinha da resposta
+AZUL = "#bfddf3"    # barrinha da resposta
 LILAS = "#AFA9EC"   # marca "ultron"
 VERDE = "#5DCAA5"   # "você ›"
 CINZA = "#888780"   # detalhes
@@ -658,7 +658,7 @@ class Barra:
     uma linha só com a barrinha vem antes, separando este bloco do anterior.
     """
 
-    def __init__(self, conteudo, cor=ROXO, separar=False):
+    def __init__(self, conteudo, cor=AZUL, separar=False):
         self.conteudo = conteudo
         self.cor = cor
         self.separar = separar
