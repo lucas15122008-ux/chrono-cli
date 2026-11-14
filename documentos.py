@@ -32,7 +32,7 @@ class ErroDocumento(Exception):
 
 class FaltaBiblioteca(ErroDocumento):
     def __init__(self, nome, para):
-        super().__init__(f"para ler {para}, falta a biblioteca {nome}: rode pip3 install --user {nome}")
+        super().__init__(f"para ler {para}, falta a biblioteca {nome}: rode /usr/bin/python3 -m pip install --user {nome}")
         self.nome = nome
 
 

@@ -166,7 +166,7 @@ class TestPlanilha(Base):
 
     def test_falta_biblioteca(self):
         with mock.patch.dict(sys.modules, {"openpyxl": None}):
-            with self.assertRaisesRegex(d.FaltaBiblioteca, r"pip3 install --user openpyxl"):
+            with self.assertRaisesRegex(d.FaltaBiblioteca, r"/usr/bin/python3 -m pip install --user openpyxl"):
                 d.ler_planilha(self.arquivo)
 
 

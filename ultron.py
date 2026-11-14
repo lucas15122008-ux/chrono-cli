@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """ultron: conversa com uma IA local (Ollama) pelo terminal."""
 
 import argparse
@@ -1331,7 +1331,7 @@ def main():
         # A rich só é necessária quando o ultron desenha na tela.
         na_tela = sys.stdout.isatty() or (not pergunta and sys.stdin.isatty())
         if na_tela and Console is None:
-            sys.stderr.write("O ultron precisa da biblioteca rich. Instale com: pip3 install --user rich\n")
+            sys.stderr.write("O ultron precisa da biblioteca rich. Instale com: /usr/bin/python3 -m pip install --user rich\n")
             return 1
         console = Console(highlight=False) if na_tela else None
 

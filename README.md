@@ -21,14 +21,14 @@ você ›
 ## O que precisa
 
 - macOS (feito e testado num MacBook M4 com 16 GB)
-- Python 3.9 ou mais novo (o que já vem no Mac serve)
+- O Python que já vem no Mac (`/usr/bin/python3`): o ultron sempre abre com ele, mesmo que o Homebrew tenha instalado outro `python3`
 - [Ollama](https://ollama.com) rodando, com um modelo que use ferramentas. O padrão é o `ornith-1.5:9b`:
   ```bash
   ollama pull ornith-1.5:9b
   ```
 - As bibliotecas de Python (só a `rich` é obrigatória; as outras são para PDF e Excel):
   ```bash
-  pip3 install --user rich pypdf openpyxl xlrd
+  /usr/bin/python3 -m pip install --user rich pypdf openpyxl xlrd
   ```
 - Opcional: as ferramentas de linha de comando do Xcode (`xcode-select --install`). Com elas, o ultron lê PDFs escaneados usando o leitor de texto do próprio macOS.
 

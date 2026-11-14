@@ -727,7 +727,7 @@ class TestTerminal(unittest.TestCase):
 
     def test_sem_rich_no_terminal(self):
         t = TerminalFalso(["oi"], self.home, PYTHONNOUSERSITE="1")
-        t.esperar("pip3 install --user rich")
+        t.esperar("/usr/bin/python3 -m pip install --user rich")
         self.assertEqual(t.encerrar(), 1)
         self.assertNotIn("Traceback", t.texto())
 

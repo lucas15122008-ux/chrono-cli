@@ -461,7 +461,7 @@ class TestDocumentos(Base):
     def test_falta_biblioteca_vira_erro(self):
         with mock.patch.object(f.documentos, "ler_pdf", side_effect=f.documentos.FaltaBiblioteca("pypdf", "PDF")):
             r = self.rodar("ler_arquivo", caminho="nota.pdf")
-        self.assertEqual((r.texto, r.resumo), ("erro: para ler PDF, falta a biblioteca pypdf: rode pip3 install "
+        self.assertEqual((r.texto, r.resumo), ("erro: para ler PDF, falta a biblioteca pypdf: rode /usr/bin/python3 -m pip install "
                                                "--user pypdf.", "falta a biblioteca pypdf"))
 
 
