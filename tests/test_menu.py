@@ -95,6 +95,41 @@ class TestMenu(unittest.TestCase):
         self.assertTrue(linhas[1].rstrip().endswith("…"))
 
 
+def menu_da_barra(texto="/"):
+    itens = [m.Item("/nova", "começa uma conversa nova"), m.Item("/agente", "escolhe o agente"),
+             m.Item("/agente novo", "cria um agente"), m.Item("/modelo", "escolhe o modelo")]
+    return m.MenuComFiltro(m.Text("você › "), itens, texto, "  dica")
+
+
+class TestMenuComFiltro(unittest.TestCase):
+    def test_filtra_pelo_comeco(self):
+        menu = menu_da_barra("/AG")
+        self.assertEqual([i.rotulo for i in menu.itens()], ["/agente", "/agente novo"])
+        menu.mover(1)
+        self.assertEqual(menu.item().rotulo, "/agente novo")
+        menu.mover(1)
+        self.assertEqual(menu.item().rotulo, "/agente")  # dá a volta só entre os que sobraram
+
+    def test_posicao_fora_dos_que_sobraram(self):
+        menu = menu_da_barra("/")
+        menu.mover(3)  # o último, /modelo
+        menu.texto = "/a"  # sobram só dois: fica no último deles
+        self.assertEqual(menu.item().rotulo, "/agente novo")
+
+    def test_nada_combina(self):
+        menu = menu_da_barra("/xyz")
+        self.assertIsNone(menu.item())
+        menu.mover(1)  # não quebra
+        self.assertEqual(desenhar(menu, 60), ["você › /xyz▏", "  nenhum comando começa com /xyz", "  dica"])
+
+    def test_desenho(self):
+        linhas = desenhar(menu_da_barra("/a"), 60)
+        self.assertEqual(linhas[0], "você › /a▏")
+        self.assertRegex(linhas[1], r"^▸ /agente\s+escolhe o agente")
+        self.assertRegex(linhas[2], r"^  /agente novo cria um agente")
+        self.assertEqual(linhas[3], "  dica")
+
+
 # Roda o menu num terminal falso, num processo filho, e diz se o terminal voltou como estava.
 FILHO = r"""
 import sys, termios

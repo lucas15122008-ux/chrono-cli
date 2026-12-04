@@ -68,6 +68,8 @@ ultron --modelos                         # lista os modelos baixados (● o padr
 
 ### Comandos do chat
 
+Digite `/` no começo da linha e um menu mostra todos os comandos, com o que cada um faz. Continue digitando para filtrar (`/mo` deixa só o `/modelo`), escolha com as setas e aperte Enter; Tab completa o nome e Esc volta. Os comandos que precisam de um complemento, como o `/imagem`, vão para a linha para você terminar de digitar. Colar um caminho que começa com `/` não abre o menu e vai como mensagem.
+
 | Comando | O que faz |
 |---|---|
 | `/agente` | menu com as setas para trocar de agente (`/agente nome` troca direto) |

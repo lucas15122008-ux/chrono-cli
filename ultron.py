@@ -4,6 +4,7 @@
 import argparse
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
@@ -103,6 +104,7 @@ AJUDA_CHAT = """Comandos:
   /ferramentas       liga/desliga o acesso aos arquivos do Mac
   /imagem ARQUIVO    anexa uma imagem à próxima mensagem
   /sair              sai (ou Ctrl+D)
+Digite / no começo da linha para escolher o comando num menu.
 Para colar várias linhas, comece e termine com uma linha só com \"\"\"."""
 
 
@@ -911,6 +913,119 @@ def ler_entrada(prompt):
         linhas.append(linha)
 
 
+def estado_raciocinio(conversa):
+    if "thinking" not in conversa.recursos:
+        return "indisponível"
+    return "ligado" if conversa.pensar else "desligado"
+
+
+def estado_ferramentas(conversa):
+    if "tools" not in conversa.recursos:
+        return "indisponíveis"
+    if not conversa.ferramentas:
+        return "desligadas"
+    return "só leitura" if conversa.so_leitura else "ligadas"
+
+
+def comandos_da_barra(conversa):
+    """Os comandos do menu da barra: (comando, o que faz, precisa de complemento)."""
+    agente = conversa.agente.nome if conversa.agente else conversa.config["agente"]
+    ligadas = ", ".join(s.nome for s in conversa.skills)
+    return [
+        ("/nova", "começa uma conversa nova", False),
+        ("/agente", f"escolhe o agente (agora: {agente})", False),
+        ("/agente novo", "cria um agente e abre no TextEdit (digite o nome)", True),
+        ("/agente editar", "abre o agente atual no TextEdit", False),
+        ("/skill", f"liga e desliga skills ({'ligadas: ' + ligadas if ligadas else 'nenhuma ligada'})", False),
+        ("/skill desligar", "desliga todas as skills", False),
+        ("/skill editar", "abre uma skill no TextEdit (digite o nome)", True),
+        ("/modelo", "escolhe o modelo entre os baixados", False),
+        ("/pensar", f"liga/desliga o raciocínio antes da resposta (agora: {estado_raciocinio(conversa)})", False),
+        ("/ferramentas", f"liga/desliga o acesso aos arquivos do Mac (agora: {estado_ferramentas(conversa)})", False),
+        ("/imagem", "anexa uma imagem à próxima mensagem (digite ou arraste o arquivo)", True),
+        ("/ajuda", "mostra os comandos", False),
+        ("/sair", "sai do ultron (ou Ctrl+D)", False),
+    ]
+
+
+DICA_BARRA = "  ↑↓ escolher · Enter executar · Tab completar · Esc voltar"
+VOLTAR = object()  # o menu da barra fechou com Esc: a linha vazia de novo
+barra_funciona = True  # vira False se o terminal não aceitar a tecla de volta (aí, só o input())
+
+
+def tela_interativa(console):
+    """Terminal de verdade, onde a rich desenha a parte ao vivo dos menus (num "dumb", ela some)."""
+    return console.is_terminal and not console.is_dumb_terminal and sys.stdin.isatty()
+
+
+def ler_mensagem(console, conversa):
+    """A próxima mensagem do chat. Uma / no começo da linha vazia abre o menu dos comandos."""
+    prompt = prompt_colorido(console, texto_do_prompt(conversa))
+    if not (barra_funciona and tela_interativa(console)):
+        return ler_entrada(prompt)
+    while True:
+        escolhido = menu_da_barra(console, conversa, prompt)
+        if escolhido is VOLTAR:
+            continue
+        return ler_entrada(prompt) if escolhido is None else escolhido
+
+
+def menu_da_barra(console, conversa, prompt):
+    """Lê a primeira tecla da linha. Devolve o comando escolhido no menu, VOLTAR (Esc) ou None:
+    a tecla não era a barra (ou o comando pede complemento) e a linha segue no input()."""
+    global barra_funciona
+    import menu  # só aqui: precisa da rich, que a saída simples dispensa
+
+    sys.stdout.write(prompt.replace("\001", "").replace("\002", ""))
+    sys.stdout.flush()
+    try:
+        with menu.teclado(limpar=False) as fd:
+            primeira = os.read(fd, 1)
+            resto = menu.pendentes(fd)
+            if primeira == b"/" and not resto:
+                escolha = escolher_na_barra(console, conversa, fd)
+                if escolha is not None and escolha[0] == "digitar":
+                    menu.devolver(fd, escolha[1].encode())
+            else:  # uma tecla comum, uma seta (o histórico) ou uma colagem, mesmo começando com /
+                menu.devolver(fd, primeira + resto)
+                escolha = ("digitar", None)
+    except OSError:
+        barra_funciona = False  # o terminal não aceitou a tecla de volta: daqui em diante, só o input()
+        escolha = None
+    finally:
+        sys.stdout.write("\033[0m")  # o prompt deixa a cor ligada
+    sys.stdout.write("\r\033[K")  # o input() escreve o prompt de novo
+    sys.stdout.flush()
+    if escolha is None:
+        return VOLTAR if barra_funciona else None
+    acao, texto = escolha
+    if acao == "digitar":
+        return None
+    # Como se tivesse sido digitado: aparece na tela e entra no histórico das setas.
+    console.print(Text.assemble((texto_do_prompt(conversa) + " ", NUCLEO), texto))
+    if readline:
+        readline.add_history(texto)
+    return texto
+
+
+def escolher_na_barra(console, conversa, fd):
+    """O menu dos comandos, a partir da barra já digitada. Devolve o mesmo que o menu.filtrar, com o
+    comando que pede complemento ("/imagem") indo para a linha, para digitar o resto."""
+    import menu
+
+    sys.stdout.write("\033[0m\r\033[K")  # a linha com o texto passa a ser desenhada pelo menu
+    sys.stdout.flush()
+    itens = [menu.Item(nome, detalhe, valor=complemento) for nome, detalhe, complemento in comandos_da_barra(conversa)]
+    linha = Text(texto_do_prompt(conversa) + " ", style=NUCLEO)
+    escolha = menu.filtrar(console, fd, menu.MenuComFiltro(linha, itens, "/", DICA_BARRA))
+    if escolha is None:
+        return None
+    acao, valor = escolha
+    if acao == "enter":
+        return ("digitar", valor.rotulo + " ") if valor.valor else ("enviar", valor.rotulo)
+    return acao, valor
+
+
 def abrir(console, conversa):
     """Carrega o modelo (com a animação de espera) e mostra a caixa de cabeçalho."""
     eco = desligar_eco()
@@ -920,19 +1035,9 @@ def abrir(console, conversa):
             conversa.conferir_recursos()
     finally:
         religar_eco(eco)
-    if "thinking" not in conversa.recursos:
-        raciocinio = "indisponível"
-    else:
-        raciocinio = "ligado" if conversa.pensar else "desligado"
-    if "tools" not in conversa.recursos:
-        estado_ferramentas = "indisponíveis"
-    elif not conversa.ferramentas:
-        estado_ferramentas = "desligadas"
-    else:
-        estado_ferramentas = "só leitura" if conversa.so_leitura else "ligadas"
     ps = conexao.estado(conversa.config, conversa.modelo)
-    console.print(cabecalho(conversa.modelo, conversa.show, ps, conversa.descricao(), raciocinio,
-                            estado_ferramentas, descrever_agente(conversa)))
+    console.print(cabecalho(conversa.modelo, conversa.show, ps, conversa.descricao(), estado_raciocinio(conversa),
+                            estado_ferramentas(conversa), descrever_agente(conversa)))
     console.print(Text("/ajuda mostra os comandos · Ctrl+D sai", style=DETALHE))
 
 
@@ -1302,6 +1407,11 @@ def comando_agente(conversa, resto, console):
         print(cor("31", maiuscula(str(e))))
 
 
+def e_comando(texto):
+    """"/modelo qwen" é comando; "/Users/lucas/foto.png é de qual carro?" (um caminho colado) é mensagem."""
+    return texto.startswith("/") and "/" not in texto.split()[0][1:]
+
+
 def chat(conversa, imagens, console):
     if readline:
         readline.set_history_length(1000)
@@ -1314,7 +1424,7 @@ def chat(conversa, imagens, console):
     pendentes = list(imagens)
     while True:
         try:
-            texto = ler_entrada(prompt_colorido(console, texto_do_prompt(conversa))).strip()
+            texto = ler_mensagem(console, conversa).strip()
         except KeyboardInterrupt:
             print()
             continue
@@ -1323,7 +1433,7 @@ def chat(conversa, imagens, console):
             break
         if not texto:
             continue
-        if texto.startswith("/"):
+        if e_comando(texto):
             if not comando(conversa, texto, pendentes, console):
                 break
             continue

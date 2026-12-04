@@ -6,6 +6,7 @@ import json
 import os
 import pty
 import re
+import signal
 import site
 import struct
 import subprocess
@@ -698,7 +699,9 @@ class TestTerminal(unittest.TestCase):
         t.esperar("tokens/s")
         t.esperar("você ›")
         self.assertEqual(t.encerrar(), 0)
-        linhas_do_chat = t.texto().splitlines()
+        # O ultron escreve o prompt para esperar a primeira tecla (a barra abre o menu) e o input()
+        # o escreve de novo por cima; sem o "\r", o texto da tela fica com ele repetido.
+        linhas_do_chat = [re.sub(r"(você › )+", "você › ", linha) for linha in t.texto().splitlines()]
         self.assertNotIn("você › s", linhas_do_chat)
         self.assertEqual(linhas_do_chat.count("você › crie x.txt"), 2)
 
@@ -811,6 +814,130 @@ class TestTelaPequena(unittest.TestCase):
         tela = self.historico(t)
         for i in range(20):
             self.assertEqual(tela.count(f"▎  • item {i}"), 1, f"item {i}:\n" + "\n".join(tela))
+
+
+class TestMenuDaBarra(unittest.TestCase):
+    """A barra no começo da linha vazia abre o menu dos comandos; o resto continua como era."""
+
+    def setUp(self):
+        self.fake = FakeOllama().__enter__()
+        self.home = preparar_home(self.fake.url)
+        self.t = TerminalFalso([], self.home)
+        self.t.esperar("você ›")
+
+    def tearDown(self):
+        if not self.encerrado:  # o teste falhou no meio: o ultron de teste não pode ficar aberto
+            os.kill(self.t.pid, signal.SIGKILL)
+            os.waitpid(self.t.pid, 0)
+            os.close(self.t.fd)
+        self.fake.__exit__()
+
+    encerrado = False
+
+    def teclas(self, *pedacos):
+        for pedaco in pedacos:
+            time.sleep(0.15)
+            os.write(self.t.fd, pedaco)
+
+    def encerrar(self):
+        self.encerrado = True
+        self.assertEqual(self.t.encerrar(), 0)
+        self.assertNotIn("Traceback", self.t.texto())
+
+    def mensagens_enviadas(self):
+        return [p["messages"][-1]["content"] for p in self.fake.pedidos]
+
+    def test_filtra_e_executa(self):
+        self.teclas(b"/")
+        self.t.esperar("raciocínio antes da resposta (agora: desligado)")
+        self.t.esperar("Tab completar")
+        self.teclas(b"p", b"e", b"\r")
+        self.t.esperar("você › /pensar")  # aparece como se tivesse sido digitado
+        self.t.esperar("Raciocínio ligado.")
+        self.t.esperar("você ›")
+        self.teclas(b"\x1b[A")  # e entra no histórico das setas
+        self.t.esperar("/pensar")
+        self.teclas(b"\r")
+        self.t.esperar("Raciocínio desligado.")
+        self.encerrar()
+
+    def test_comando_com_complemento_vai_para_a_linha(self):
+        foto = Path(tempfile.mkdtemp()) / "peca.png"
+        foto.write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.teclas(b"/", b"i", b"m", b"\r")
+        self.t.esperar("você › /imagem")
+        self.t.digitar(str(foto))
+        self.t.esperar("Imagem anexada à próxima mensagem.")
+        self.encerrar()
+
+    def test_tab_completa_e_abre_o_menu_do_comando(self):
+        self.teclas(b"/", b"m", b"\t", b"\r")
+        self.t.esperar("Escolha o modelo")
+        self.teclas(b"\x1b")
+        self.t.esperar(f"Continua com {MODELO}.")
+        self.encerrar()
+
+    def test_espaco_passa_o_resto_para_a_linha(self):
+        self.teclas(*[bytes([b]) for b in b"/modelo "])
+        self.t.esperar("você › /modelo")
+        self.t.digitar(OUTRO)
+        self.t.esperar(f"modelo   {OUTRO}")  # o cabeçalho do modelo novo
+        self.encerrar()
+
+    def test_esc_e_apagar_voltam_para_a_linha_vazia(self):
+        self.teclas(b"/")
+        self.t.esperar("Tab completar")
+        self.teclas(b"\x1b")
+        time.sleep(0.3)
+        self.teclas(b"/", b"\x7f")
+        time.sleep(0.3)
+        self.t.digitar("oi")
+        self.t.esperar("tokens/s")
+        self.t.esperar("você ›")
+        self.assertEqual(self.mensagens_enviadas(), ["oi"])
+        self.encerrar()
+
+    def test_comando_desconhecido(self):
+        self.teclas(b"/", b"x", b"\r")
+        self.t.esperar("Comando desconhecido: /x. Digite /ajuda.")
+        self.encerrar()
+
+    def test_colagem_com_barra_nao_abre_o_menu(self):
+        self.t.digitar("/Users/lucas/foto.png é de qual carro?")  # tudo chega de uma vez
+        self.t.esperar("tokens/s")
+        self.t.esperar("você ›")
+        self.assertEqual(self.mensagens_enviadas(), ["/Users/lucas/foto.png é de qual carro?"])
+        self.assertNotIn("Tab completar", self.t.texto())
+        self.encerrar()
+
+    def test_colagem_grande_chega_inteira(self):
+        # Mais do que cabe de uma vez na fila do terminal: a volta vai aos poucos.
+        texto = "resuma: " + " ".join(f"item{i:04d}" for i in range(300))
+        self.t.digitar(texto)
+        self.t.esperar("tokens/s", limite=20)
+        self.t.esperar("você ›")
+        self.assertEqual(self.mensagens_enviadas(), [texto])
+        self.encerrar()
+
+    def test_setas_e_ctrl_c_continuam(self):
+        self.t.digitar("oi")
+        self.t.esperar("tokens/s")
+        self.t.esperar("você ›")
+        self.teclas(b"\x03")
+        self.t.esperar("você ›")
+        self.teclas(b"\x1b[A", b"\r")
+        self.t.esperar("tokens/s")
+        self.t.esperar("você ›")
+        self.assertEqual(self.mensagens_enviadas(), ["oi", "oi"])
+        self.encerrar()
+
+
+class TestEComando(unittest.TestCase):
+    def test_comando_ou_caminho(self):
+        self.assertTrue(c.e_comando("/modelo qwen"))
+        self.assertTrue(c.e_comando("/xyz"))
+        self.assertFalse(c.e_comando("/Users/lucas/foto.png é de qual carro?"))
+        self.assertFalse(c.e_comando("oi /modelo"))
 
 
 class TestComandoModelo(unittest.TestCase):
