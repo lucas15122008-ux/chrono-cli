@@ -70,10 +70,10 @@ class TestSaidaSimples(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("ollama pull nao-existe", r.stderr)
 
-    def test_ollama_fora_do_ar(self):
+    def test_servidor_fora_do_ar(self):
         r = rodar(["oi"], preparar_home("http://127.0.0.1:9"))
         self.assertEqual(r.returncode, 1)
-        self.assertIn("Não consegui falar com o Ollama", r.stderr)
+        self.assertIn("Não consegui falar com o servidor dos modelos em http://127.0.0.1:9.", r.stderr)
 
     def test_pensamento_nao_vai_para_saida(self):
         self.fake.pensamentos = ["hmm, ", "17 vezes 23..."]
@@ -754,9 +754,9 @@ class TestDetalhes(unittest.TestCase):
         self.assertEqual(c.separar_blocos("a\n\n"), ([], "a\n\n"))
 
     def test_nome_de_modelo_sem_etiqueta(self):
-        self.assertTrue(c.mesmo_modelo("llama3.2", "llama3.2:latest"))
-        self.assertTrue(c.mesmo_modelo("qwen3.5:9b", "qwen3.5:9b"))
-        self.assertFalse(c.mesmo_modelo("llama3.2", "llama3.2:1b"))
+        self.assertTrue(c.conexao.mesmo_modelo("llama3.2", "llama3.2:latest"))
+        self.assertTrue(c.conexao.mesmo_modelo("qwen3.5:9b", "qwen3.5:9b"))
+        self.assertFalse(c.conexao.mesmo_modelo("llama3.2", "llama3.2:1b"))
 
     def test_conversa_com_nome_fora_do_padrao(self):
         arquivo = Path(tempfile.mkdtemp()) / "backup antigo.json"
@@ -1196,7 +1196,9 @@ class TestMenuAgentes(unittest.TestCase):
         self.teclas(t, b"\x03")
         t.esperar("você ›")
         t.digitar("/modelo")
-        t.esperar(f"Modelo: {MODELO}")
+        t.esperar("Escolha o modelo")
+        self.teclas(t, b"\x1b")
+        t.esperar(f"Continua com {MODELO}.")
         self.assertEqual(t.encerrar(), 0)
         self.assertIn("você › /modelo", t.texto())  # o eco do teclado voltou
 

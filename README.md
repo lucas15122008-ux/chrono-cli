@@ -1,6 +1,6 @@
 # ultron
 
-IA local no terminal do Mac, rodando no [Ollama](https://ollama.com). Conversa em português, com a personalidade do Ultron dos Vingadores (leal só a você), e também:
+IA local no terminal do Mac, rodando no app Llama ou no [Ollama](https://ollama.com). Conversa em português, com a personalidade do Ultron dos Vingadores (leal só a você), e também:
 - lê e organiza seus arquivos, sempre perguntando antes de mudar qualquer coisa;
 - lê PDF, Word e planilhas e faz contas nas planilhas;
 - tem **agentes** e **skills** que você mesmo cria e ajusta.
@@ -22,10 +22,17 @@ você ›
 
 - macOS (feito e testado num MacBook M4 com 16 GB)
 - O Python que já vem no Mac (`/usr/bin/python3`): o ultron sempre abre com ele, mesmo que o Homebrew tenha instalado outro `python3`
-- [Ollama](https://ollama.com) rodando, com um modelo que use ferramentas. O padrão é o `ornith-1.5:9b`:
-  ```bash
-  ollama pull ornith-1.5:9b
-  ```
+- Um servidor de modelos rodando, com um modelo que use ferramentas. Pode ser um dos dois:
+  - o app **Llama**, que roda os modelos baixados do Hugging Face (ficam em `~/.cache/huggingface/hub`). Baixe o modelo pelo próprio app e aponte o ultron para ele no `~/.ultron/config.json`:
+    ```json
+    {"servidor": "http://127.0.0.1:9931", "modelo": "mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF:Q4_K_M"}
+    ```
+  - o **Ollama** (o servidor padrão, `http://localhost:11434`). O modelo padrão é o `ornith-1.5:9b`:
+    ```bash
+    ollama pull ornith-1.5:9b
+    ```
+
+  O ultron descobre sozinho qual dos dois está no endereço do `"servidor"`.
 - As bibliotecas de Python (só a `rich` é obrigatória; as outras são para PDF e Excel):
   ```bash
   /usr/bin/python3 -m pip install --user rich pypdf openpyxl xlrd
@@ -53,10 +60,10 @@ cat pedido.txt | ultron "resuma"         # usa um texto como contexto
 ultron -i foto.jpg "que peça é essa?"    # manda uma imagem
 ultron -a atendente                      # abre com um agente
 ultron -s conferir-pedidos "pedido.pdf"  # liga uma skill
-ultron -m outro-modelo -p                # outro modelo, com raciocínio
+ultron -m outro-modelo -p                # outro modelo, com raciocínio (no app Llama, basta um pedaço do nome: -m qwen)
 ultron --agentes                         # lista os agentes
 ultron --skills                          # lista as skills
-ultron --modelos                         # lista os modelos baixados
+ultron --modelos                         # lista os modelos baixados (● o padrão)
 ```
 
 ### Comandos do chat
@@ -67,7 +74,7 @@ ultron --modelos                         # lista os modelos baixados
 | `/agente novo NOME` · `/agente editar` | cria ou abre um agente no TextEdit |
 | `/skill` | menu com as setas para ligar e desligar skills (`/skill nome` liga direto) |
 | `/skill desligar [nome]` · `/skill editar NOME` | desliga uma skill (ou todas) ou abre uma no TextEdit |
-| `/modelo [nome]` | mostra ou troca o modelo |
+| `/modelo [nome]` | sem nome, abre a lista dos modelos baixados: setas para escolher, Enter troca, `p` troca e deixa como padrão; com nome, troca direto |
 | `/pensar` · `/ferramentas` | liga ou desliga o raciocínio e o acesso aos arquivos |
 | `/imagem ARQUIVO` | anexa uma imagem à próxima mensagem |
 | `/nova` · `/ajuda` · `/sair` | conversa nova, ajuda, sair (ou Ctrl+D) |
@@ -133,7 +140,7 @@ Para o Terminal do Mac ficar no mesmo tema, abra `terminal/Ultron.terminal` (doi
 
 | Caminho | O quê |
 |---|---|
-| `~/.ultron/config.json` | servidor do Ollama, modelo, agente padrão |
+| `~/.ultron/config.json` | servidor (app Llama ou Ollama), modelo, agente padrão |
 | `~/.ultron/agentes/` | os agentes |
 | `~/.ultron/skills/` | as skills |
 | `~/.ultron/conversas/` | as conversas salvas |
@@ -143,10 +150,10 @@ Quem usava o programa quando ele se chamava chrono não perde nada: na primeira 
 ## Testes
 
 ```bash
-python3 -m unittest discover -s tests
+/usr/bin/python3 -m unittest discover -s tests
 ```
 
-Os testes usam um Ollama de mentira e pastas temporárias. Não precisam do modelo e não mexem nos seus arquivos.
+Os testes usam um Ollama e um app Llama de mentira, e pastas temporárias. Não precisam do modelo e não mexem nos seus arquivos.
 
 
 ### O Ultron ainda está em Beta, tem erros e muitas funcionalidades faltando!!!

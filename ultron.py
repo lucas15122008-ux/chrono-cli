@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""ultron: conversa com uma IA local (Ollama) pelo terminal."""
+"""ultron: conversa com uma IA local (Ollama ou app Llama) pelo terminal."""
 
 import argparse
 import base64
@@ -9,14 +9,15 @@ import subprocess
 import sys
 import termios
 import time
-import urllib.error
-import urllib.request
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
 import agentes
+import conexao
 import ferramentas
 import skills
+from conexao import ErroIA
 from cores import BRILHO, CIANO, DETALHE, ESPERA, NUCLEO, PROFUNDO
 
 try:
@@ -85,7 +86,7 @@ EXEMPLOS = """exemplos:
   ultron --skills                          lista as skills
 
 Os agentes ficam em ~/.ultron/agentes/ (um arquivo de texto cada, para editar no TextEdit).
-O servidor e o agente padrão ficam em ~/.ultron/config.json.
+O servidor (Ollama ou app Llama), o modelo e o agente padrão ficam em ~/.ultron/config.json.
 As skills ficam em ~/.ultron/skills/ (uma pasta com um SKILL.md cada).
 As conversas ficam salvas em ~/.ultron/conversas/."""
 
@@ -97,16 +98,12 @@ AJUDA_CHAT = """Comandos:
   /skill [nome]      mostra as skills ou liga uma (vale para a conversa toda)
   /skill desligar [nome]  desliga uma skill (ou todas)
   /skill editar NOME abre a skill no TextEdit
-  /modelo [nome]     mostra ou troca o modelo
+  /modelo [nome]     mostra os modelos baixados ou troca de modelo
   /pensar            liga/desliga o raciocínio antes da resposta
   /ferramentas       liga/desliga o acesso aos arquivos do Mac
   /imagem ARQUIVO    anexa uma imagem à próxima mensagem
   /sair              sai (ou Ctrl+D)
 Para colar várias linhas, comece e termine com uma linha só com \"\"\"."""
-
-
-class ErroIA(Exception):
-    pass
 
 
 def cor(codigo, texto, fluxo=sys.stdout):
@@ -149,54 +146,8 @@ def carregar_config():
     return config
 
 
-def chamar(config, caminho, corpo=None):
-    """Faz uma requisição ao Ollama e devolve a resposta aberta, para ler aos poucos."""
-    req = urllib.request.Request(
-        config["servidor"].rstrip("/") + caminho,
-        data=json.dumps(corpo).encode() if corpo is not None else None,
-        headers={"Content-Type": "application/json"},
-    )
-    try:
-        return urllib.request.urlopen(req)
-    except urllib.error.HTTPError as e:
-        try:
-            detalhe = json.loads(e.read()).get("error", "")
-        except ValueError:
-            detalhe = ""
-        if e.code == 404 and corpo and "model" in corpo:
-            modelo = corpo["model"]
-            raise ErroIA(f"O modelo '{modelo}' não está baixado. Rode: ollama pull {modelo}")
-        raise ErroIA(f"O Ollama respondeu com erro: {detalhe or f'HTTP {e.code}'}")
-    except urllib.error.URLError:
-        raise ErroIA("Não consegui falar com o Ollama. Abra o app do Ollama ou rode: ollama serve")
-
-
-def estado_ollama(config, modelo):
-    """Entrada do modelo em /api/ps (memória, tamanho da conversa), ou None se não estiver carregado."""
-    try:
-        with chamar(config, "/api/ps") as r:
-            modelos = json.load(r).get("models", [])
-    except ErroIA:
-        return None
-    return next((m for m in modelos if mesmo_modelo(modelo, m.get("name", "")) or mesmo_modelo(modelo, m.get("model", ""))), None)
-
-
-def mesmo_modelo(a, b):
-    """Compara nomes de modelo; sem etiqueta, o Ollama entende ":latest" (llama3.2 = llama3.2:latest)."""
-    def completo(nome):
-        return nome if ":" in nome else nome + ":latest"
-    return completo(a) == completo(b)
-
-
-def carregar_modelo(config, modelo):
-    """Deixa o modelo na memória: o cabeçalho mostra números reais e a 1ª resposta vem rápido."""
-    with chamar(config, "/api/generate", {"model": modelo}) as r:
-        r.read()
-
-
-def listar_modelos(config):
-    with chamar(config, "/api/tags") as r:
-        return [m["name"] for m in json.load(r).get("models", [])]
+# A conversa com o servidor fica no conexao.py; estes nomes ficam aqui para os testes trocarem.
+carregar_modelo = conexao.carregar
 
 
 def ler_imagem(caminho):
@@ -232,7 +183,8 @@ def fmt_contexto(usado, total):
 
 
 def resumo_modelo(nome, show, ps):
-    """Linhas (rótulo, valor) do cabeçalho, a partir de /api/show e da entrada do modelo em /api/ps."""
+    """Linhas (rótulo, valor) do cabeçalho, a partir de /api/show e da entrada do modelo em /api/ps
+    (com o app Llama, o conexao.py traduz para esse formato)."""
     detalhes = show.get("details", {})
     partes = [nome]
     if detalhes.get("parameter_size"):
@@ -244,10 +196,17 @@ def resumo_modelo(nome, show, ps):
     if ps is None:
         memoria = "carrega na primeira pergunta"
     else:
-        onde = "na GPU" if ps.get("size_vram", 0) >= ps["size"] else "(parte na CPU)"
-        memoria = f"{fmt_gb(ps['size'])} {onde}"
+        trechos = []
+        if ps.get("size"):
+            # O app Llama não separa GPU e CPU (no Mac a memória é uma só): aí vai só o tamanho.
+            if "size_vram" not in ps:
+                trechos.append(fmt_gb(ps["size"]))
+            else:
+                onde = "na GPU" if ps["size_vram"] >= ps["size"] else "(parte na CPU)"
+                trechos.append(f"{fmt_gb(ps['size'])} {onde}")
         if ps.get("context_length"):
-            memoria += f" · conversa até {fmt_mil(ps['context_length'])} tokens"
+            trechos.append(f"conversa até {fmt_mil(ps['context_length'])} tokens")
+        memoria = " · ".join(trechos) or "carregado"
     return [("modelo", " · ".join(partes)), ("memória", memoria)]
 
 
@@ -347,12 +306,20 @@ class Conversa:
         self.skills_salvas = dados.get("skills") or []
 
     def trocar_modelo(self, modelo):
-        # Também confere se o modelo existe antes de trocar.
-        with chamar(self.config, "/api/show", {"model": modelo}) as r:
-            self.show = json.load(r)
+        # Também confere se o modelo existe antes de trocar. No app Llama, um pedaço do nome
+        # ("qwen") vale, e o nome inteiro é o que fica.
+        self.modelo, self.show = conexao.info_modelo(self.config, modelo)
         self.recursos = set(self.show.get("capabilities", []))
-        self.modelo = modelo
         self.ferramentas = "tools" in self.recursos and not self._sem_ferramentas()
+
+    def conferir_recursos(self):
+        """Depois de carregar: o app Llama só conta se o modelo usa ferramentas e raciocina com ele na memória."""
+        if conexao.tipo(self.config) != conexao.LLAMA:
+            return
+        _, self.show = conexao.info_modelo(self.config, self.modelo)
+        self.recursos = set(self.show.get("capabilities", []))
+        if "tools" not in self.recursos:
+            self.ferramentas = False
 
     def descricao(self):
         """"nova" ou "continuação de 02/11 20:31", tirado do nome do arquivo da conversa."""
@@ -442,12 +409,12 @@ class Conversa:
             raise
         except OSError:
             exibidor.fim(None, None, None)
-            raise ErroIA("A conexão com o Ollama caiu no meio da resposta.")
+            raise ErroIA(f"A conexão com {conexao.nome(self.config)} caiu no meio da resposta.")
         except Exception:
             exibidor.fim(None, None, None)
             raise
         self.metricas = somar_metricas(rodadas)
-        ps = estado_ollama(self.config, self.modelo)
+        ps = conexao.estado(self.config, self.modelo)
         exibidor.fim(self.metricas, ps and ps.get("context_length"), self.pensou)
         return texto
 
@@ -477,11 +444,9 @@ class Conversa:
         self._parcial = []
         pedidos = []
         metricas = None
-        with chamar(self.config, "/api/chat", corpo) as r:
-            for linha in r:
-                pedaco = json.loads(linha)
-                if "error" in pedaco:
-                    raise ErroIA(f"O Ollama respondeu com erro: {pedaco['error']}")
+        # O closing fecha a conexão já no Ctrl+C, e o servidor para de gerar a resposta.
+        with closing(conexao.conversar(self.config, corpo)) as pedacos:
+            for pedaco in pedacos:
                 if pedaco.get("done"):
                     metricas = pedaco
                 mensagem = pedaco.get("message", {})
@@ -952,6 +917,7 @@ def abrir(console, conversa):
     try:
         with Live(Espera(), console=console, transient=True, refresh_per_second=10):
             carregar_modelo(conversa.config, conversa.modelo)
+            conversa.conferir_recursos()
     finally:
         religar_eco(eco)
     if "thinking" not in conversa.recursos:
@@ -964,7 +930,7 @@ def abrir(console, conversa):
         estado_ferramentas = "desligadas"
     else:
         estado_ferramentas = "só leitura" if conversa.so_leitura else "ligadas"
-    ps = estado_ollama(conversa.config, conversa.modelo)
+    ps = conexao.estado(conversa.config, conversa.modelo)
     console.print(cabecalho(conversa.modelo, conversa.show, ps, conversa.descricao(), raciocinio,
                             estado_ferramentas, descrever_agente(conversa)))
     console.print(Text("/ajuda mostra os comandos · Ctrl+D sai", style=DETALHE))
@@ -987,18 +953,7 @@ def comando(conversa, texto, pendentes, console):
     elif nome == "/agente":
         comando_agente(conversa, resto, console)
     elif nome == "/modelo":
-        if not resto:
-            print(cor("2", f"Modelo: {conversa.modelo}"))
-            return True
-        anterior = (conversa.modelo, conversa.show, conversa.recursos, conversa.ferramentas)
-        try:
-            conversa.trocar_modelo(resto)
-            abrir(console, conversa)
-        except (ErroIA, KeyboardInterrupt) as e:
-            # O novo modelo não existe, não carregou ou a troca foi interrompida: fica o de antes.
-            conversa.modelo, conversa.show, conversa.recursos, conversa.ferramentas = anterior
-            print(cor("31", str(e)) if isinstance(e, ErroIA) else cor("2", "[interrompido]"))
-            print(cor("2", f"Continua com {conversa.modelo}."))
+        comando_modelo(conversa, resto, console)
     elif nome == "/ferramentas":
         if "tools" not in conversa.recursos:
             print(cor("2", f"O modelo {conversa.modelo} não sabe usar ferramentas."))
@@ -1034,6 +989,105 @@ def abrir_no_textedit(caminho):
         abriu = False
     if not abriu:
         print(f"Não consegui abrir o TextEdit; o arquivo está em {ferramentas.abreviar(caminho)}")
+
+
+def trocar_de_modelo(conversa, nome, console):
+    """/modelo NOME: carrega o modelo e mostra o cabeçalho. Se falhar, fica o de antes (devolve False)."""
+    anterior = (conversa.modelo, conversa.show, conversa.recursos, conversa.ferramentas)
+    try:
+        conversa.trocar_modelo(nome)
+        abrir(console, conversa)
+    except (ErroIA, KeyboardInterrupt) as e:
+        # O novo modelo não existe, não carregou ou a troca foi interrompida: fica o de antes.
+        conversa.modelo, conversa.show, conversa.recursos, conversa.ferramentas = anterior
+        print(cor("31", str(e)) if isinstance(e, ErroIA) else cor("2", "[interrompido]"))
+        print(cor("2", f"Continua com {conversa.modelo}."))
+        return False
+    return True
+
+
+def descrever_modelo(m):
+    """"9B · Q4 · 5,0 GB · lê imagens · conversa até 8 mil tokens · na memória", com o que se souber."""
+    partes = []
+    if m.get("parametros"):
+        partes.append(m["parametros"].replace(".0B", "B").replace(".", ","))
+    if m.get("quantizacao"):
+        partes.append(m["quantizacao"].split("_")[0])
+    if m.get("tamanho"):
+        partes.append(fmt_gb(m["tamanho"]))
+    if m.get("imagens"):
+        partes.append("lê imagens")
+    if m.get("contexto"):
+        partes.append(f"conversa até {fmt_mil(m['contexto'])} tokens")
+    if m.get("carregado"):
+        partes.append("na memória")
+    return " · ".join(partes)
+
+
+def lista_de_modelos(modelos, atual):
+    """Os modelos baixados, um por linha, com os detalhes; o atual marcado com ●."""
+    if not modelos:
+        return "Nenhum modelo baixado."
+    largura = max(len(m["nome"]) for m in modelos)
+    return "\n".join(f"{'●' if conexao.mesmo_modelo(m['nome'], atual) else ' '} {m['nome'].ljust(largura)}   "
+                     f"{descrever_modelo(m)}".rstrip() for m in modelos)
+
+
+def salvar_modelo_padrao(conversa, modelo):
+    """Grava o modelo no config.json: vale para as próximas vezes que o ultron abrir."""
+    try:
+        dados = json.loads(CONFIG.read_text(encoding="utf-8")) if CONFIG.exists() else {}
+        dados["modelo"] = modelo
+        CONFIG.write_text(json.dumps(dados, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    except ValueError as e:
+        raise ErroIA(f"O arquivo {CONFIG} tem um erro: {e}")
+    except OSError as e:
+        raise ErroIA(f"Não consegui gravar {CONFIG}: {e.strerror or e}")
+    conversa.config["modelo"] = modelo
+
+
+TITULO_MODELOS = "Escolha o modelo   ↑↓ escolher · Enter trocar · p trocar e deixar padrão · Esc sair"
+
+
+def menu_de_modelos(conversa, console):
+    """/modelo no terminal: escolher com as setas, Enter troca, "p" troca e grava como padrão, Esc sai."""
+    import menu  # só aqui: o menu precisa da rich, que a saída simples dispensa
+
+    modelos = conexao.listar(conversa.config)
+    if not modelos:
+        print(cor("2", f"Não há modelos baixados {conexao.no(conversa.config)}."))
+        return
+    itens = [menu.Item(m["nome"], descrever_modelo(m), valor=m["nome"],
+                       marca="●" if conexao.mesmo_modelo(m["nome"], conversa.modelo) else " ")
+             for m in modelos]
+    posicao = next((i for i, item in enumerate(itens) if item.marca == "●"), 0)
+    escolha = menu.escolher(console, menu.Menu(TITULO_MODELOS, itens, posicao), teclas=("p",))
+    if escolha is None:
+        print(cor("2", f"Continua com {conversa.modelo}."))
+        return
+    tecla, item = escolha
+    if item.marca == "●":
+        print(cor("2", f"Você já está no {conversa.modelo}."))
+    elif not trocar_de_modelo(conversa, item.valor, console):
+        return
+    if tecla == "p":
+        salvar_modelo_padrao(conversa, conversa.modelo)
+        print(cor("2", f"O {conversa.modelo} agora é o modelo padrão do ultron."))
+
+
+def comando_modelo(conversa, resto, console):
+    """/modelo (o menu, ou a lista sem terminal de verdade) e /modelo NOME."""
+    try:
+        if resto:
+            trocar_de_modelo(conversa, resto, console)
+        elif console.is_terminal and not console.is_dumb_terminal and sys.stdin.isatty():
+            menu_de_modelos(conversa, console)
+        else:
+            print(f"Modelo: {conversa.modelo}")
+            print(lista_de_modelos(conexao.listar(conversa.config), conversa.modelo))
+            print(cor("2", "Trocar: /modelo NOME"))
+    except ErroIA as e:
+        print(cor("31", str(e)))
 
 
 NOVO = object()  # o item "+ criar agente novo" do menu
@@ -1307,7 +1361,7 @@ def agente_ou_aviso(nome):
 def main():
     p = argparse.ArgumentParser(
         prog="ultron",
-        description="Conversa com uma IA local (Ollama) pelo terminal.",
+        description="Conversa com uma IA local (Ollama ou app Llama) pelo terminal.",
         epilog=EXEMPLOS,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         add_help=False,
@@ -1315,7 +1369,7 @@ def main():
     p.add_argument("pergunta", nargs="*", help="pergunta rápida; sem ela, abre o chat")
     p.add_argument("-c", "--continuar", action="store_true", help="continua a última conversa")
     p.add_argument("-a", "--agente", metavar="NOME", help="agente a usar (veja com --agentes)")
-    p.add_argument("-m", "--modelo", help="modelo do Ollama a usar desta vez")
+    p.add_argument("-m", "--modelo", help="modelo a usar desta vez (veja com --modelos)")
     p.add_argument("-i", "--imagem", action="append", default=[], metavar="ARQUIVO",
                    help="anexa uma imagem (pode repetir)")
     p.add_argument("-p", "--pensar", action="store_true",
@@ -1336,7 +1390,9 @@ def main():
         except OSError:
             pass  # sem os agentes e skills prontos, o ultron funciona com o config.json, como antes
         if args.modelos:
-            print("\n".join(listar_modelos(config)))
+            modelos = conexao.listar(config)
+            print(f"Modelos baixados {conexao.no(config)}:")
+            print(lista_de_modelos(modelos, args.modelo or config["modelo"]))
             return 0
         if args.agentes:
             print(lista_de_agentes(config["agente"]))
